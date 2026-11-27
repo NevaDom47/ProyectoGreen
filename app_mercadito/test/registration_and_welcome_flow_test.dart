@@ -140,6 +140,18 @@ void main() {
       expect(find.text('Empezar'), findsOneWidget);
       expect(find.text('Saltar'), findsOneWidget);
 
+      // Verify Empezar button and active indicator use #006042 in light mode
+      final startBtnContainer = tester.widget<Container>(
+        find.ancestor(of: find.text('Empezar'), matching: find.byType(Container)).first,
+      );
+      expect((startBtnContainer.decoration as BoxDecoration?)?.color, const Color(0xFF006042));
+
+      final animatedContainers = tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer));
+      final activeIndicator = animatedContainers.firstWhere(
+        (c) => (c.decoration as BoxDecoration?)?.color == const Color(0xFF006042),
+      );
+      expect(activeIndicator, isNotNull);
+
       // Tap "Empezar" to go to slide 2
       final startBtn = find.text('Empezar');
       await tester.ensureVisible(startBtn);
@@ -149,6 +161,10 @@ void main() {
       // Slide 2 should be visible
       expect(find.textContaining('Descubre Cosechas'), findsOneWidget);
       expect(find.text('Continuar'), findsOneWidget);
+
+      // Verify back arrow icon uses #006042
+      final backButton = tester.widget<IconButton>(find.byType(IconButton));
+      expect((backButton.icon as Icon).color, const Color(0xFF006042));
 
       // Tap "Continuar" to go to slide 3
       final continueBtn = find.text('Continuar');
@@ -181,10 +197,26 @@ void main() {
       expect(find.text('¿Cuál es tu fecha de nacimiento?'), findsOneWidget);
       expect(find.text('Toca para seleccionar tu fecha'), findsOneWidget);
 
+      // Verify Cake icon, calendar icon, chevron down and back arrow use #006042
+      final cakeIcon = tester.widget<Icon>(find.byIcon(Icons.cake_rounded));
+      expect(cakeIcon.color, const Color(0xFF006042));
+
+      final calendarIcon = tester.widget<Icon>(find.byIcon(Icons.calendar_month_rounded));
+      expect(calendarIcon.color, const Color(0xFF006042));
+
+      final chevronIcon = tester.widget<Icon>(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      expect(chevronIcon.color, const Color(0xFF006042));
+
+      final ageBackBtn = tester.widget<IconButton>(find.byType(IconButton));
+      expect((ageBackBtn.icon as Icon).color, const Color(0xFF006042));
+
       // Simulate adult birthDate
       UserSession.birthDate = DateTime(1998, 6, 15);
       await tester.pumpWidget(createTestRouterApp(const AgeVerificationScreen()));
       await tester.pumpAndSettle();
+
+      final continueElevatedBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+      expect(continueElevatedBtn.style?.backgroundColor?.resolve({}), const Color(0xFF006042));
 
       final continueBtn = find.text('CONTINUAR');
       await tester.ensureVisible(continueBtn);

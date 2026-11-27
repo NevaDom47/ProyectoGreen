@@ -264,8 +264,8 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
 
     const double barHeight = 64.0;
     const double bubbleDiameter = 54.0;
-    const double notchDepth = 22.0;
-    const double notchWidth = 38.0;
+    const double notchDepth = 34.0;
+    const double notchWidth = 46.0;
 
     final isSelectionVisible = widget.currentIndex >= 0 && widget.currentIndex < _items.length;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
@@ -647,8 +647,8 @@ class _CurvedNavBarPainter extends CustomPainter {
     required this.barColor,
     required this.shadowColor,
     this.borderColor,
-    this.notchDepth = 22.0,
-    this.notchWidth = 38.0,
+    this.notchDepth = 34.0,
+    this.notchWidth = 46.0,
   });
 
   @override
@@ -677,25 +677,25 @@ class _CurvedNavBarPainter extends CustomPainter {
 
       // Left cubic curve into notch trough
       path.cubicTo(
-        activeX - (notchWidth * 0.55), 0,
-        activeX - (notchWidth * 0.45), notchDepth,
+        activeX - (notchWidth * 0.60), 0,
+        activeX - (notchWidth * 0.44), notchDepth,
         activeX, notchDepth,
       );
       topBorderPath.cubicTo(
-        activeX - (notchWidth * 0.55), 0,
-        activeX - (notchWidth * 0.45), notchDepth,
+        activeX - (notchWidth * 0.60), 0,
+        activeX - (notchWidth * 0.44), notchDepth,
         activeX, notchDepth,
       );
 
       // Right cubic curve out of notch trough
       path.cubicTo(
-        activeX + (notchWidth * 0.45), notchDepth,
-        activeX + (notchWidth * 0.55), 0,
+        activeX + (notchWidth * 0.44), notchDepth,
+        activeX + (notchWidth * 0.60), 0,
         rightScoop, 0,
       );
       topBorderPath.cubicTo(
-        activeX + (notchWidth * 0.45), notchDepth,
-        activeX + (notchWidth * 0.55), 0,
+        activeX + (notchWidth * 0.44), notchDepth,
+        activeX + (notchWidth * 0.60), 0,
         rightScoop, 0,
       );
     }
@@ -734,7 +734,9 @@ class _CurvedNavBarPainter extends CustomPainter {
     return oldDelegate.activeIndex != activeIndex ||
         oldDelegate.barColor != barColor ||
         oldDelegate.shadowColor != shadowColor ||
-        oldDelegate.borderColor != borderColor;
+        oldDelegate.borderColor != borderColor ||
+        oldDelegate.notchDepth != notchDepth ||
+        oldDelegate.notchWidth != notchWidth;
   }
 }
 

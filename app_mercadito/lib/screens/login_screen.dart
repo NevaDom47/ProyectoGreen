@@ -137,7 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           // Subtitle Text
                           Text(
-                            'Accede a la frescura del campo en un clic',
+                            'Accede a la Frescura del Campo',
                             style: theme.textTheme.bodyLarge?.copyWith(
                               color: isDarkMode
                                   ? const Color(0xFF9CA3AF)

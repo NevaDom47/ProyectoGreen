@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../main.dart';
+import '../models/coupon_model.dart';
+import '../services/coupons_service.dart';
 import '../widgets/coupon_card.dart';
 import '../widgets/skeleton_loading.dart';
 import '../data/global_state.dart';
@@ -164,6 +166,30 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
+  IconData _getCouponCategoryIcon(String category) {
+    final cat = category.toUpperCase();
+    if (cat.contains('FRUTA') || cat.contains('VERDURA') || cat.contains('VEGETAL')) {
+      return Icons.local_grocery_store;
+    } else if (cat.contains('ORG')) {
+      return Icons.eco;
+    } else if (cat.contains('PAN') || cat.contains('REPOST')) {
+      return Icons.bakery_dining;
+    } else if (cat.contains('LÁCT') || cat.contains('QUESO')) {
+      return Icons.egg_outlined;
+    } else if (cat.contains('CARN')) {
+      return Icons.restaurant;
+    }
+    return Icons.local_offer;
+  }
+
+  String _formatCouponExpiry(DateTime dt) {
+    const months = [
+      'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
+
   void _showCouponOptions(BuildContext parentContext, int vIndex) {
     showModalBottomSheet(
       context: parentContext,
@@ -259,122 +285,136 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                     // List
                     Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        children: [
-                          CouponCard(
-                            icon: Icons.local_grocery_store,
-                            category: 'FRUTAS & VERDURAS',
-                            discount: '15% OFF',
-                            badge: 'NUEVO',
-                            condition: 'Compra mínima \$20.000',
-                            code: 'VERDE15',
-                            expiry: '30 Oct 2023',
-                            buttonLabel: 'Seleccionar',
-                            buttonIcon: Icons.check_circle_outline,
-                            bgColor: bgColor,
-                            surfaceColor: surfaceColor,
-                            primaryColor: primaryColor,
-                            textColor: textColor,
-                            subtextColor: subtextColor,
-                            borderColor: borderColor,
-                            onButtonTap: () {
-                              setState(() {
-                                vendors[vIndex]['coupon'] = 'VERDE15';
-                                _couponControllers[vIndex]?.text = '';
-                              });
-                              Navigator.pop(ctx);
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          CouponCard(
-                            icon: Icons.eco,
-                            category: 'ORGÁNICOS',
-                            discount: '\$5.000 DTO',
-                            condition: 'En toda la tienda',
-                            code: 'ORGANICOS',
-                            expiry: '15 Nov 2023',
-                            buttonLabel: 'Seleccionar',
-                            buttonIcon: Icons.check_circle_outline,
-                            bgColor: bgColor,
-                            surfaceColor: surfaceColor,
-                            primaryColor: primaryColor,
-                            textColor: textColor,
-                            subtextColor: subtextColor,
-                            borderColor: borderColor,
-                            onButtonTap: () {
-                              setState(() {
-                                vendors[vIndex]['coupon'] = 'ORGANICOS';
-                                _couponControllers[vIndex]?.text = '';
-                              });
-                              Navigator.pop(ctx);
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          CouponCard(
-                            icon: Icons.bakery_dining,
-                            category: 'PANADERÍA',
-                            discount: '2x1',
-                            condition: 'Pan artesanal',
-                            code: 'PAN2X1',
-                            expiry: 'Mañana',
-                            buttonLabel: 'Seleccionar',
-                            buttonIcon: Icons.check_circle_outline,
-                            bgColor: bgColor,
-                            surfaceColor: surfaceColor,
-                            primaryColor: primaryColor,
-                            textColor: textColor,
-                            subtextColor: subtextColor,
-                            borderColor: borderColor,
-                            isFaded: true,
-                            onButtonTap: () {
-                              setState(() {
-                                vendors[vIndex]['coupon'] = 'PAN2X1';
-                                _couponControllers[vIndex]?.text = '';
-                              });
-                              Navigator.pop(ctx);
-                            },
-                          ),
-                          const SizedBox(height: 24),
-                          // Bento Style Promo
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: primaryColor.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                      child: ValueListenableBuilder<List<Coupon>>(
+                        valueListenable:
+                            CouponsService.instance.activeBuyerCouponsNotifier,
+                        builder: (context, activeCoupons, _) {
+                          if (activeCoupons.isEmpty) {
+                            return Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 40,
+                                  horizontal: 24,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      '¿Tienes un código?',
-                                      style: TextStyle(
-                                        color: primaryColor,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 1.5,
-                                      ),
+                                    Icon(
+                                      Icons.confirmation_number_outlined,
+                                      size: 48,
+                                      color: subtextColor,
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 12),
                                     Text(
-                                      'Ingresa tu cupón',
+                                      'No tienes cupones disponibles actualmente',
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        color: primaryColor,
+                                        color: textColor,
                                         fontSize: 14,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
                                 ),
-                                Icon(Icons.chevron_right, color: primaryColor),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                        ],
+                              ),
+                            );
+                          }
+
+                          return ListView.separated(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            itemCount: activeCoupons.length + 1,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 16),
+                            itemBuilder: (context, index) {
+                              if (index == activeCoupons.length) {
+                                // Bento Style Promo
+                                return Column(
+                                  children: [
+                                    const SizedBox(height: 8),
+                                    GestureDetector(
+                                      onTap: () => Navigator.pop(ctx),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: primaryColor.withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '¿Tienes un código?',
+                                                  style: TextStyle(
+                                                    color: primaryColor,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w900,
+                                                    letterSpacing: 1.5,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  'Ingresa tu cupón',
+                                                  style: TextStyle(
+                                                    color: primaryColor,
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            Icon(
+                                              Icons.chevron_right,
+                                              color: primaryColor,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 24),
+                                  ],
+                                );
+                              }
+
+                              final coupon = activeCoupons[index];
+                              final isSelected =
+                                  vendors[vIndex]['coupon'] == coupon.code;
+
+                              return CouponCard(
+                                icon: _getCouponCategoryIcon(coupon.category),
+                                category: coupon.category.toUpperCase(),
+                                discount: coupon.benefit.displayTitle,
+                                badge: 'NUEVO',
+                                condition: coupon.rule.conditionSummary,
+                                code: coupon.code,
+                                expiry: _formatCouponExpiry(coupon.rule.endDate),
+                                buttonLabel:
+                                    isSelected ? 'Aplicado' : 'Seleccionar',
+                                buttonIcon: isSelected
+                                    ? Icons.check_circle
+                                    : Icons.check_circle_outline,
+                                bgColor: bgColor,
+                                surfaceColor: surfaceColor,
+                                primaryColor: primaryColor,
+                                textColor: textColor,
+                                subtextColor: subtextColor,
+                                borderColor:
+                                    isSelected ? primaryColor : borderColor,
+                                onButtonTap: () {
+                                  setState(() {
+                                    vendors[vIndex]['coupon'] = coupon.code;
+                                    _couponControllers[vIndex]?.text = '';
+                                  });
+                                  Navigator.pop(ctx);
+                                },
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
                     // (Bottom action area removed)
@@ -531,8 +571,41 @@ class _CartScreenState extends State<CartScreen> {
             }
           }
           if (hasAnySelected && vendor['coupon'] != null) {
-            double discount = vendorSubtotal * 0.10; // 10% dummy discount
-            discountTotal += discount;
+            final couponCode =
+                (vendor['coupon'] as String).trim().toUpperCase();
+            Coupon? matchedCoupon;
+            for (final c
+                in CouponsService.instance.activeBuyerCouponsNotifier.value) {
+              if (c.code.toUpperCase() == couponCode) {
+                matchedCoupon = c;
+                break;
+              }
+            }
+            if (matchedCoupon == null) {
+              for (final c in CouponsService.instance.couponsNotifier.value) {
+                if (c.code.toUpperCase() == couponCode) {
+                  matchedCoupon = c;
+                  break;
+                }
+              }
+            }
+
+            if (matchedCoupon != null) {
+              if (matchedCoupon.benefit.type == CouponBenefitType.percentage) {
+                double discount = vendorSubtotal *
+                    (matchedCoupon.benefit.value / 100.0);
+                discountTotal += discount;
+              } else if (matchedCoupon.benefit.type ==
+                  CouponBenefitType.fixedAmount) {
+                double discount =
+                    matchedCoupon.benefit.value.clamp(0.0, vendorSubtotal);
+                discountTotal += discount;
+              } else {
+                discountTotal += vendorSubtotal * 0.10;
+              }
+            } else {
+              discountTotal += vendorSubtotal * 0.10; // Fallback
+            }
           }
         }
         bool anySelected = totalItemsCount > 0;
@@ -1771,13 +1844,14 @@ class _CartScreenState extends State<CartScreen> {
                           return GestureDetector(
                             onTap: () {
                               if (hasText) {
-                                String code = value.text.trim().toUpperCase();
-                                List<String> validCodes = [
-                                  'VERDE15',
-                                  'ORGANICOS',
-                                  'PAN2X1',
-                                ];
-                                if (validCodes.contains(code)) {
+                                final code = value.text.trim().toUpperCase();
+                                final activeList = CouponsService
+                                    .instance.activeBuyerCouponsNotifier.value;
+                                final isAlreadyActive = activeList.any(
+                                  (c) => c.code.toUpperCase() == code,
+                                );
+
+                                if (isAlreadyActive) {
                                   setState(() {
                                     vendors[vIndex]['coupon'] = code;
                                     _couponControllers[vIndex]!.clear();
@@ -1793,16 +1867,43 @@ class _CartScreenState extends State<CartScreen> {
                                     ),
                                   );
                                 } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Cupón no encontrado',
-                                        style: TextStyle(color: Colors.white),
+                                  final claimRes = CouponsService.instance
+                                      .claimCouponCode(code);
+                                  if (claimRes.success &&
+                                      claimRes.coupon != null) {
+                                    setState(() {
+                                      vendors[vIndex]['coupon'] =
+                                          claimRes.coupon!.code;
+                                      _couponControllers[vIndex]!.clear();
+                                    });
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '¡Cupón ${claimRes.coupon!.code} canjeado y aplicado con éxito!',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(0xFF00462f),
+                                        duration: const Duration(seconds: 2),
                                       ),
-                                      backgroundColor: Colors.red,
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
+                                    );
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          claimRes.message.isNotEmpty
+                                              ? claimRes.message
+                                              : 'Cupón no encontrado',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        backgroundColor: Colors.red,
+                                        duration: const Duration(seconds: 2),
+                                      ),
+                                    );
+                                  }
                                 }
                               } else {
                                 _showCouponOptions(context, vIndex);

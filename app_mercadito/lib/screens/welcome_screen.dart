@@ -80,8 +80,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     // Organic soft sage palette inspired by the design reference
     final bgColor = isDark ? const Color(0xFF101815) : const Color(0xFFF3F7F4);
     final cardBg = isDark ? const Color(0xFF1A2520) : Colors.white;
-    final primaryForestGreen = isDark ? const Color(0xFF80C652) : const Color(0xFF285E44);
-    final buttonColor = isDark ? const Color(0xFF80C652) : const Color(0xFF4A6856);
+    final primaryForestGreen = isDark ? const Color(0xFF80C652) : const Color(0xFF006042);
+    final buttonColor = isDark ? const Color(0xFF80C652) : const Color(0xFF006042);
     final buttonTextColor = isDark ? const Color(0xFF0F1C18) : Colors.white;
     final textDark = isDark ? Colors.white : const Color(0xFF1B3828);
     final textMuted = isDark ? const Color(0xFF90A397) : const Color(0xFF5A7264);

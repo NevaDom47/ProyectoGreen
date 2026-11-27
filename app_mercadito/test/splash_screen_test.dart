@@ -57,7 +57,7 @@ void main() {
 
       // Now at LoginScreen
       expect(find.byType(LoginScreen), findsOneWidget);
-      expect(find.text('Accede a la frescura del campo en un clic'), findsOneWidget);
+      expect(find.text('Accede a la Frescura del Campo'), findsOneWidget);
       expect(find.text('Iniciar Sesión'), findsOneWidget);
     });
 
@@ -74,7 +74,7 @@ void main() {
 
       // Successfully transitioned to LoginScreen
       expect(find.byType(LoginScreen), findsOneWidget);
-      expect(find.text('Accede a la frescura del campo en un clic'), findsOneWidget);
+      expect(find.text('Accede a la Frescura del Campo'), findsOneWidget);
     });
 
     testWidgets('LoginScreen displays the official El Mercadito logo', (tester) async {
@@ -84,7 +84,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Accede a la frescura del campo en un clic'), findsOneWidget);
+      expect(find.text('Accede a la Frescura del Campo'), findsOneWidget);
     });
   });
 }

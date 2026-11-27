@@ -28,7 +28,7 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
     }
   }
 
-  static const Color _colorPrimary = Color(0xFF00462f);
+  static const Color _colorPrimary = Color(0xFF006042);
   static const Color _colorSecondary = Color(0xFF80C652);
 
   int? get _calculatedAge {

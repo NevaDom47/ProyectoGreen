@@ -166,6 +166,8 @@ class CouponCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               condition,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: subtextColor, fontSize: 12, fontWeight: FontWeight.w500),
                             ),
                             if (code != null) ...[

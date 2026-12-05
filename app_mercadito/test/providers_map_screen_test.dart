@@ -268,7 +268,7 @@ void main() {
       expect(find.byType(ProviderMapPin), findsNWidgets(2));
     });
 
-    testWidgets('Lateral drawer menu displays Mapa de Proveedores with MAPA badge', (tester) async {
+    testWidgets('Lateral drawer menu does not display Mapa de Proveedores', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -289,7 +289,7 @@ void main() {
       scaffoldState.openDrawer();
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('Mapa de Proveedores'), findsOneWidget);
+      expect(find.text('Mapa de Proveedores'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       stopGlobalFlashTimer();

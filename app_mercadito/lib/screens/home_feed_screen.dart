@@ -3187,17 +3187,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                         context.push('/favorite-providers');
                       },
                     ),
-                    _buildDrawerItem(
-                      'Mapa de Proveedores',
-                      Icons.map_outlined,
-                      itemTextColor,
-                      itemHoverBg,
-                      false,
-                      onTap: () {
-                        context.pop();
-                        context.go('/providers-map');
-                      },
-                    ),
                   ] else ...[
                     // Opciones del Menú del Rol de Proveedor
                     _buildDrawerItem(
@@ -3379,17 +3368,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                           );
                         },
                       ),
-                    ),
-                    _buildDrawerItem(
-                      'Mapa de Proveedores',
-                      Icons.map_outlined,
-                      itemTextColor,
-                      itemHoverBg,
-                      false,
-                      onTap: () {
-                        context.pop();
-                        context.go('/providers-map');
-                      },
                     ),
                   ],
                   Divider(color: dividerColor, height: 32),

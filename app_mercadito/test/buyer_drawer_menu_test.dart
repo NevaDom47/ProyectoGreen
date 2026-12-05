@@ -18,7 +18,7 @@ void main() {
       stopGlobalFlashTimer();
     });
 
-    testWidgets('Drawer displays exactly the 9 options defined for Rol de Comprador', (WidgetTester tester) async {
+    testWidgets('Drawer displays the 8 options defined for Rol de Comprador without Mapa de Proveedores', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -53,13 +53,13 @@ void main() {
       expect(find.text('Productos Favoritos'), findsOneWidget);
       // 5. Proveedores Favoritos
       expect(find.text('Proveedores Favoritos'), findsOneWidget);
-      // 6. Mapa de Proveedores
-      expect(find.text('Mapa de Proveedores'), findsOneWidget);
-      // 7. Configuración
+      // Mapa de Proveedores eliminado del menú lateral (disponible en el Nav Bar)
+      expect(find.text('Mapa de Proveedores'), findsNothing);
+      // 6. Configuración
       expect(find.text('Configuración'), findsOneWidget);
-      // 8. Políticas legales
+      // 7. Políticas legales
       expect(find.text('Políticas legales'), findsOneWidget);
-      // 9. Ayuda
+      // 8. Ayuda
       expect(find.text('Ayuda'), findsOneWidget);
       // Cerrar sesión
       expect(find.text('Cerrar sesión'), findsOneWidget);
@@ -106,6 +106,7 @@ void main() {
       expect(find.text('Gestion Producto'), findsOneWidget);
       expect(find.text('Dashboard'), findsOneWidget);
       expect(find.text('Reportes'), findsOneWidget);
+      expect(find.text('Mapa de Proveedores'), findsNothing);
     });
   });
 }

@@ -57,7 +57,7 @@ void main() {
 
     testWidgets('showNavTutorial executes safely in test environment and updates session', (tester) async {
       final homeKey = GlobalKey();
-      final cartKey = GlobalKey();
+      final mapKey = GlobalKey();
       final marketKey = GlobalKey();
       final providersKey = GlobalKey();
       final chatsKey = GlobalKey();
@@ -68,7 +68,7 @@ void main() {
             bottomNavigationBar: Row(
               children: [
                 IconButton(key: homeKey, icon: const Icon(Icons.home), onPressed: () {}),
-                IconButton(key: cartKey, icon: const Icon(Icons.shopping_cart), onPressed: () {}),
+                IconButton(key: mapKey, icon: const Icon(Icons.map), onPressed: () {}),
                 IconButton(key: marketKey, icon: const Icon(Icons.storefront), onPressed: () {}),
                 IconButton(key: providersKey, icon: const Icon(Icons.person), onPressed: () {}),
                 IconButton(key: chatsKey, icon: const Icon(Icons.chat), onPressed: () {}),
@@ -82,7 +82,7 @@ void main() {
       TutorialService().showNavTutorial(
         tester.element(find.byType(Scaffold)),
         homeKey: homeKey,
-        cartKey: cartKey,
+        mapKey: mapKey,
         marketKey: marketKey,
         providersKey: providersKey,
         chatsKey: chatsKey,
@@ -108,7 +108,7 @@ void main() {
       // Verify CustomBottomNavBar renders with all 5 items
       expect(find.byType(CustomBottomNavBar), findsOneWidget);
       expect(find.text('Inicio'), findsOneWidget);
-      expect(find.text('Carrito'), findsOneWidget);
+      expect(find.text('Mapa'), findsOneWidget);
       expect(find.text('Mercado'), findsOneWidget);
       expect(find.text('Proveedores'), findsOneWidget);
       expect(find.text('Chats'), findsOneWidget);

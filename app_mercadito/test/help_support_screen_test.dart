@@ -127,9 +127,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PASOS RÁPIDOS:'), findsOneWidget);
-    expect(find.text('1. Agregar al carrito el producto.'), findsOneWidget);
-    expect(find.text('2. Presionar Negociar.'), findsOneWidget);
-    expect(find.text('3. Chat con el proveedor para acordar un precio.'), findsOneWidget);
+    expect(find.text('1. Selecciona el producto que te interesa.'), findsOneWidget);
+    expect(find.text('2. Presiona Negociar para iniciar conversación inmediata.'), findsOneWidget);
+    expect(find.text('3. Chatea con el proveedor, aplica tus cupones y acuerda el precio.'), findsOneWidget);
     expect(find.text('Ir a Mis Negociaciones'), findsNothing);
     expect(find.text('Ver guía'), findsNothing);
     expect(find.text('¿Cómo rastrear mi pedido?'), findsNothing);

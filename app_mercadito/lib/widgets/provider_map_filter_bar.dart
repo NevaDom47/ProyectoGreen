@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../models/provider_map_item.dart';
 
 class ProviderMapFilterBar extends StatelessWidget {
@@ -72,7 +73,17 @@ class ProviderMapFilterBar extends StatelessWidget {
             children: [
               IconButton(
                 icon: const Icon(Icons.arrow_back, color: brandPrimary),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  try {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/home');
+                    }
+                  } catch (_) {
+                    Navigator.of(context).maybePop();
+                  }
+                },
               ),
               Expanded(
                 child: TextField(

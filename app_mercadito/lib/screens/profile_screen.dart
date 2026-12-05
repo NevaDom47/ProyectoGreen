@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../data/global_state.dart';
 import '../widgets/animated_favorite_button.dart';
 import '../services/user_session.dart';
 import '../services/reviews_service.dart';
+import '../services/sound_service.dart';
+import '../utils/negotiation_chat_helper.dart';
 import '../widgets/quality_info_bottom_sheet.dart';
 import '../widgets/supplier_quick_view_bottom_sheet.dart';
 import '../widgets/skeleton_loading.dart';
@@ -197,25 +200,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           children: [
             if (!isRating)
-              Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87))
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+              )
             else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
-                  const SizedBox(width: 4),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star, size: 12, color: Color(0xFF00C853)),
-                      const Icon(Icons.star, size: 12, color: Color(0xFF00C853)),
-                      const Icon(Icons.star_half, size: 12, color: Color(0xFF00C853)),
-                    ],
-                  ),
-                ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                    const SizedBox(width: 4),
+                    const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.star, size: 12, color: Color(0xFF00C853)),
+                        Icon(Icons.star, size: 12, color: Color(0xFF00C853)),
+                        Icon(Icons.star_half, size: 12, color: Color(0xFF00C853)),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             const SizedBox(height: 4),
-            Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 0.5)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 0.5),
+              ),
+            ),
           ],
         ),
       ),
@@ -379,14 +396,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Mis Favoritos',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : Colors.black87,
+            Expanded(
+              child: Text(
+                'Mis Favoritos',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             TextButton(
               onPressed: () => context.push('/favorites'),
               style: TextButton.styleFrom(
@@ -629,165 +651,232 @@ class _ProfileScreenState extends State<ProfileScreen> {
     scores.forEach((_, v) => total += v);
     final avg = scores.isNotEmpty ? (total / scores.length).toStringAsFixed(1) : '4.9';
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final isCompact = maxW < 340;
+        final cardPadding = isCompact ? 14.0 : 20.0;
+        final innerWidth = (maxW - (cardPadding * 2)).clamp(0.0, double.infinity);
+
+        return Container(
+          padding: EdgeInsets.all(cardPadding),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF016042).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.handshake_rounded, color: Color(0xFF016042), size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '¿Cómo lo califican los proveedores?',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
+              // Header
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(isCompact ? 7 : 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF016042).withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Evaluación directa basada en acuerdos y negociaciones',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 11,
-                        color: isDark ? Colors.grey[400] : Colors.grey[600],
-                      ),
+                    child: Icon(
+                      Icons.handshake_rounded,
+                      color: const Color(0xFF016042),
+                      size: isCompact ? 18 : 20,
                     ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF262012) : const Color(0xFFFEF8E3),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFF3AF43)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF2A439)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$avg ⭐',
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFF2A439),
-                      ),
+                  ),
+                  SizedBox(width: isCompact ? 10 : 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '¿Cómo lo califican los proveedores?',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: isCompact ? 14 : 15,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Evaluación directa basada en acuerdos y negociaciones',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 11,
+                            color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      key: const ValueKey('buyer_reputation_rating_inline'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: Color(0xFFF2A439),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          avg,
+                          style: const TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFF2A439),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 18),
+              const SizedBox(height: 18),
 
-          // The 5 Criteria (Requested specifically by user)
-          _buildBuyerScoreBar('Comunicación', scores['Comunicación'] ?? 4.9, isDark),
-          _buildBuyerScoreBar('Cumplimiento del acuerdo', scores['Cumplimiento'] ?? 4.8, isDark),
-          _buildBuyerScoreBar('Puntualidad en citas y recepción', scores['Puntualidad'] ?? 4.7, isDark),
-          _buildBuyerScoreBar('Trato y seriedad', scores['Trato'] ?? 5.0, isDark),
-          _buildBuyerScoreBar('Cumplimiento de pago', scores['Pago'] ?? 4.9, isDark),
+              // The 5 Criteria (Requested specifically by user)
+              _buildBuyerScoreBar('Comunicación', scores['Comunicación'] ?? 4.9, isDark, availableWidth: innerWidth),
+              _buildBuyerScoreBar('Cumplimiento del acuerdo', scores['Cumplimiento'] ?? 4.8, isDark, availableWidth: innerWidth),
+              _buildBuyerScoreBar('Puntualidad en citas y recepción', scores['Puntualidad'] ?? 4.7, isDark, availableWidth: innerWidth),
+              _buildBuyerScoreBar('Trato y seriedad', scores['Trato'] ?? 5.0, isDark, availableWidth: innerWidth),
+              _buildBuyerScoreBar('Cumplimiento de pago', scores['Pago'] ?? 4.9, isDark, availableWidth: innerWidth),
 
-          // Provider CTA (if a provider views buyer's profile)
-          if (isProviderViewing) ...[
-            const SizedBox(height: 16),
-            if (hasReviewed) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0D281E) : const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Ya enviaste tu reseña de perfil a este comprador (límite: 1 reseña por contraparte).',
+              // Provider CTA (if a provider views buyer's profile)
+              if (isProviderViewing) ...[
+                const SizedBox(height: 16),
+                if (hasReviewed) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF0D281E) : const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Ya enviaste tu reseña de perfil a este comprador (límite: 1 reseña por contraparte).',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        context.push('/direct-profile-review', extra: {
+                          'targetType': 'buyer',
+                          'targetRole': 'comprador',
+                          'targetId': buyerId,
+                          'targetName': UserSession.fullName ?? 'Juan Pérez',
+                          'targetAvatar': UserSession.profilePictureUrl ?? '',
+                        });
+                      },
+                      icon: const Icon(Icons.rate_review_rounded, size: 18, color: Colors.white),
+                      label: const Text(
+                        'Calificar Comprador',
                         style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF065F46),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else ...[
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    context.push('/direct-profile-review', extra: {
-                      'targetType': 'buyer',
-                      'targetRole': 'comprador',
-                      'targetId': buyerId,
-                      'targetName': UserSession.fullName ?? 'Juan Pérez',
-                      'targetAvatar': UserSession.profilePictureUrl ?? '',
-                    });
-                  },
-                  icon: const Icon(Icons.rate_review_rounded, size: 18, color: Colors.white),
-                  label: const Text(
-                    'Calificar Comprador',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF016042),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
                     ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF016042),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
-                  ),
-                ),
-              ),
+                ],
+              ],
             ],
-          ],
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildBuyerScoreBar(String label, double score, bool isDark) {
+  Widget _buildBuyerScoreBar(
+    String label,
+    double score,
+    bool isDark, {
+    double availableWidth = 360,
+  }) {
+    if (availableWidth < 320) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.grey[300] : Colors.grey[700],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  score.toStringAsFixed(1),
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: score / 5.0,
+                minHeight: 7,
+                backgroundColor: isDark ? Colors.white12 : Colors.grey[200],
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF016042)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -796,6 +885,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             flex: 6,
             child: Text(
               label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 12,
@@ -819,7 +910,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(width: 10),
           SizedBox(
-            width: 26,
+            width: 30,
             child: Text(
               score.toStringAsFixed(1),
               style: TextStyle(
@@ -1449,65 +1540,42 @@ class _ProfileFavoriteCardState extends State<_ProfileFavoriteCard> {
                     const SizedBox(height: 5),
 
                     // Action Button
-                    ValueListenableBuilder<List<Map<String, dynamic>>>(
-                      valueListenable: globalCart,
-                      builder: (context, cart, child) {
-                        final bool inCart = isInCart(itemForDetail);
-                        return SizedBox(
-                          width: double.infinity,
-                          height: 30,
-                          child: ElevatedButton.icon(
-                            onPressed: inCart
-                                ? null
-                                : () {
-                                    addToCart(itemForDetail);
-                                    ScaffoldMessenger.of(context).clearSnackBars();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Row(
-                                          children: [
-                                            const Icon(Icons.shopping_cart_checkout, color: Colors.white, size: 20),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Text(
-                                                'Agregado al carrito: $productName',
-                                                style: const TextStyle(fontWeight: FontWeight.bold),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        backgroundColor: const Color(0xFF016142),
-                                        behavior: SnackBarBehavior.floating,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                  },
-                            icon: Icon(inCart ? Icons.check : Icons.shopping_cart_outlined, size: 12),
-                            label: Text(
-                              inCart ? 'EN EL CARRITO' : 'AGREGAR AL CARRITO',
-                              style: const TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.2,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: widget.primaryColor,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              disabledBackgroundColor: widget.isDark ? Colors.grey[800] : Colors.grey[300],
-                              disabledForegroundColor: widget.isDark ? Colors.grey[500] : Colors.grey[600],
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              elevation: 0,
-                            ),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 30,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          SoundService.playButtonClick();
+                          final negotiationPayload =
+                              buildNegotiationChatPayload(
+                            itemForDetail,
+                            unitPrice: parseProductPrice(displayPrice),
+                            isWholesale: isWholesale,
+                          );
+                          context.push('/chat-detail', extra: negotiationPayload);
+                        },
+                        icon: const Icon(Icons.handshake_outlined, size: 12),
+                        label: const Text(
+                          'NEGOCIAR',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
                           ),
-                        );
-                      },
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: widget.primaryColor,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
                     ),
                   ],
                 ),

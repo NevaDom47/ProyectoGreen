@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -18,6 +19,8 @@ import '../widgets/verified_badge.dart';
 import '../services/user_session.dart';
 import '../services/reports_service.dart';
 import '../services/notification_service.dart';
+import '../services/sound_service.dart';
+import '../utils/negotiation_chat_helper.dart';
 
 class HomeFeedScreen extends StatefulWidget {
   const HomeFeedScreen({super.key});
@@ -1142,8 +1145,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     ThemeData theme,
     Map<String, dynamic> data,
     bool isDark, {
-    bool showCartButton = false,
-    bool showBottomCartButton = false,
+    bool showNegotiateIconButton = false,
+    bool showBottomNegotiateButton = false,
     bool showSupplier = true,
     bool showLocation = true,
     bool isCompact = false,
@@ -1309,57 +1312,37 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 Positioned(
                   bottom: isCompact ? 8 : 12,
                   right: isCompact ? 10 : 16,
-                  child: showCartButton
+                  child: showNegotiateIconButton
                       ? Material(
                           color: Colors.transparent,
                           child: InkWell(
                             onTap: () {
-                              final cartItem = {
-                                ...data,
-                                'price': isWholesale
-                                    ? (data['wholesalePrice'] ?? data['price'])
-                                    : data['price'],
-                                'rawPrice': isWholesale
-                                    ? (data['wholesaleRawPrice'] ?? data['rawPrice'])
-                                    : data['rawPrice'],
-                                'saleType':
-                                    isWholesale ? 'Por Mayor' : 'Al Detalle',
-                                'isWholesale': isWholesale,
-                                'supplier':
-                                    data['supplier'] ?? 'Hipermercados Olé',
-                              };
-                              addToCart(cartItem);
-                              ScaffoldMessenger.of(context).clearSnackBars();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.shopping_cart,
-                                        color: Colors.white,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          'Añadido al carrito ($productName)',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  backgroundColor: const Color(0xFF016142),
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  duration: const Duration(seconds: 2),
-                                ),
+                              HapticFeedback.selectionClick();
+                              SoundService.playButtonClick();
+                              final negotiationPayload =
+                                  buildNegotiationChatPayload(
+                                {
+                                  ...data,
+                                  'price': isWholesale
+                                      ? (data['wholesalePrice'] ??
+                                          data['price'])
+                                      : data['price'],
+                                  'rawPrice': isWholesale
+                                      ? (data['wholesaleRawPrice'] ??
+                                          data['rawPrice'])
+                                      : data['rawPrice'],
+                                  'saleType': isWholesale
+                                      ? 'Por Mayor'
+                                      : 'Al Detalle',
+                                  'isWholesale': isWholesale,
+                                  'supplier':
+                                      data['supplier'] ?? 'Hipermercados Olé',
+                                },
+                                isWholesale: isWholesale,
+                              );
+                              context.push(
+                                '/chat-detail',
+                                extra: negotiationPayload,
                               );
                             },
                             borderRadius: BorderRadius.circular(20),
@@ -1380,7 +1363,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                               ),
                               child: Center(
                                 child: Icon(
-                                  Icons.shopping_cart_outlined,
+                                  Icons.handshake_outlined,
                                   size: isCompact ? 18 : 20,
                                   color: isDark
                                       ? const Color(0xFF34D399)
@@ -1889,67 +1872,45 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       ],
                     ),
                   ],
-                  if (showBottomCartButton) ...[
+                  if (showBottomNegotiateButton) ...[
                     SizedBox(height: isCompact ? 10 : 14),
                     SizedBox(
                       width: double.infinity,
                       height: isCompact ? 36 : 40,
                       child: ElevatedButton.icon(
                         onPressed: () {
-                          final cartItem = {
-                            ...data,
-                            'price': isWholesale
-                                ? (data['wholesalePrice'] ?? data['price'])
-                                : data['price'],
-                            'rawPrice': isWholesale
-                                ? (data['wholesaleRawPrice'] ?? data['rawPrice'])
-                                : data['rawPrice'],
-                            'saleType':
-                                isWholesale ? 'Por Mayor' : 'Al Detalle',
-                            'isWholesale': isWholesale,
-                            'supplier':
-                                data['supplier'] ?? 'Hipermercados Olé',
-                          };
-                          addToCart(cartItem);
-                          ScaffoldMessenger.of(context).clearSnackBars();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.shopping_cart,
-                                    color: Colors.white,
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Añadido al carrito ($productName)',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              backgroundColor: const Color(0xFF016142),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              duration: const Duration(seconds: 2),
-                            ),
+                          HapticFeedback.selectionClick();
+                          SoundService.playButtonClick();
+                          final negotiationPayload =
+                              buildNegotiationChatPayload(
+                            {
+                              ...data,
+                              'price': isWholesale
+                                  ? (data['wholesalePrice'] ?? data['price'])
+                                  : data['price'],
+                              'rawPrice': isWholesale
+                                  ? (data['wholesaleRawPrice'] ??
+                                      data['rawPrice'])
+                                  : data['rawPrice'],
+                              'saleType':
+                                  isWholesale ? 'Por Mayor' : 'Al Detalle',
+                              'isWholesale': isWholesale,
+                              'supplier':
+                                  data['supplier'] ?? 'Hipermercados Olé',
+                            },
+                            isWholesale: isWholesale,
+                          );
+                          context.push(
+                            '/chat-detail',
+                            extra: negotiationPayload,
                           );
                         },
                         icon: const Icon(
-                          Icons.shopping_cart_outlined,
+                          Icons.handshake_outlined,
                           size: 16,
                         ),
                         label: const Text(
-                          'Agregar al carrito',
+                          'Negociar',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -2394,8 +2355,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 theme,
                 _groceryEssentials[index],
                 isDark,
-                showCartButton: false,
-                showBottomCartButton: true,
+                showNegotiateIconButton: false,
+                showBottomNegotiateButton: true,
                 showSupplier: false,
                 showLocation: false,
                 isCompact: true,
@@ -3234,7 +3195,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       false,
                       onTap: () {
                         context.pop();
-                        context.push('/providers-map');
+                        context.go('/providers-map');
                       },
                     ),
                   ] else ...[
@@ -3427,7 +3388,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       false,
                       onTap: () {
                         context.pop();
-                        context.push('/providers-map');
+                        context.go('/providers-map');
                       },
                     ),
                   ],

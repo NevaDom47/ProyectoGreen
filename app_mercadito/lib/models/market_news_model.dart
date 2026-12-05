@@ -1,20 +1,16 @@
-enum MarketTrendType {
-  up, // Alza
-  down, // Baja
-  stable, // Estable
-}
+import 'package:flutter/foundation.dart';
 
+/// Modelo inmutable de noticia agropecuaria proveniente de las 5 fuentes dominicanas oficiales.
+@immutable
 class MarketNewsItem {
   final String id;
   final String title;
   final String summary;
-  final String commercialAnalysis;
   final String sourceName;
+  final String sourceSlug;
   final String sourceUrl;
   final String publishedAt;
-  final String category; // 'Frutas', 'Vegetales', 'Granos', 'Comercialización', 'Clima'
-  final MarketTrendType trend;
-  final String trendImpact;
+  final String category; // 'Frutas', 'Vegetales', 'Granos', 'Pecuarios', 'Comercialización', 'Clima'
   final List<String> relatedProducts;
   final String imageUrl;
   final int readTimeMinutes;
@@ -23,60 +19,98 @@ class MarketNewsItem {
     required this.id,
     required this.title,
     required this.summary,
-    required this.commercialAnalysis,
     required this.sourceName,
+    this.sourceSlug = '',
     required this.sourceUrl,
     required this.publishedAt,
     required this.category,
-    required this.trend,
-    required this.trendImpact,
     required this.relatedProducts,
     required this.imageUrl,
     this.readTimeMinutes = 3,
   });
+
+  factory MarketNewsItem.fromJson(Map<String, dynamic> json) {
+    final rawRelated = json['related_products'] ?? json['relatedProducts'];
+    final List<String> parsedRelated = rawRelated is List
+        ? rawRelated.map((e) => e.toString()).toList()
+        : const [];
+
+    return MarketNewsItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      summary: json['summary']?.toString() ?? '',
+      sourceName:
+          json['source_name']?.toString() ?? json['sourceName']?.toString() ?? '',
+      sourceSlug:
+          json['source_slug']?.toString() ?? json['sourceSlug']?.toString() ?? '',
+      sourceUrl:
+          json['source_url']?.toString() ?? json['sourceUrl']?.toString() ?? '',
+      publishedAt: _formatPublishedLabel(
+        json['published_at']?.toString() ?? json['publishedAt']?.toString() ?? '',
+      ),
+      category: json['category']?.toString() ?? 'Comercialización',
+      relatedProducts: parsedRelated,
+      imageUrl:
+          json['image_url']?.toString() ?? json['imageUrl']?.toString() ?? '',
+      readTimeMinutes:
+          (json['read_time_minutes'] as num?)?.toInt() ??
+          (json['readTimeMinutes'] as num?)?.toInt() ??
+          3,
+    );
+  }
+
+  static String _formatPublishedLabel(String raw) {
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return raw;
+    const months = [
+      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+      'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+    ];
+    final local = parsed.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+
+  MarketNewsItem copyWith({
+    String? id,
+    String? title,
+    String? summary,
+    String? sourceName,
+    String? sourceSlug,
+    String? sourceUrl,
+    String? publishedAt,
+    String? category,
+    List<String>? relatedProducts,
+    String? imageUrl,
+    int? readTimeMinutes,
+  }) {
+    return MarketNewsItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      summary: summary ?? this.summary,
+      sourceName: sourceName ?? this.sourceName,
+      sourceSlug: sourceSlug ?? this.sourceSlug,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      publishedAt: publishedAt ?? this.publishedAt,
+      category: category ?? this.category,
+      relatedProducts: relatedProducts ?? this.relatedProducts,
+      imageUrl: imageUrl ?? this.imageUrl,
+      readTimeMinutes: readTimeMinutes ?? this.readTimeMinutes,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {
       'id': id,
       'title': title,
       'summary': summary,
-      'commercialAnalysis': commercialAnalysis,
       'sourceName': sourceName,
+      'sourceSlug': sourceSlug,
       'sourceUrl': sourceUrl,
       'publishedAt': publishedAt,
       'category': category,
-      'trend': trend.name,
-      'trendImpact': trendImpact,
       'relatedProducts': relatedProducts,
       'imageUrl': imageUrl,
       'readTimeMinutes': readTimeMinutes,
     };
   }
 }
-
-class CropTrendPrediction {
-  final String cropName;
-  final String category; // 'Frutas', 'Vegetales', 'Granos', 'Tubérculos', 'Víveres'
-  final String direction; // 'alza', 'baja', 'sin_cambios'
-  final String percentageTag; // '+7.5%', '-6.0%', 'Sin cambios'
-  final String forecastSummary;
-  final String confidenceLevel; // 'Alta', 'Media', 'En observación'
-  final String timeHorizon; // 'Próximos 15-30 días'
-  final bool hasData; // true si cuenta con noticias/datos recientes, false si no existen datos suficientes
-  final String? sourceName;
-  final String? sourceUrl;
-
-  const CropTrendPrediction({
-    required this.cropName,
-    required this.category,
-    required this.direction,
-    required this.percentageTag,
-    required this.forecastSummary,
-    required this.confidenceLevel,
-    required this.timeHorizon,
-    required this.hasData,
-    this.sourceName,
-    this.sourceUrl,
-  });
-}
-

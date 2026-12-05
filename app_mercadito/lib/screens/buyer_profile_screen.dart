@@ -912,61 +912,76 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
           const SizedBox(height: 14),
 
           // Banner de Puntuación General
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F231D) : const Color(0xFFE8F6F0),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: primaryGreen.withValues(alpha: 0.15)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Text(
-                        rating,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w900,
-                          color: isDark ? const Color(0xFF67C83B) : primaryGreen,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrowBanner = constraints.maxWidth < 300;
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0F231D) : const Color(0xFFE8F6F0),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: primaryGreen.withValues(alpha: 0.15)),
+                ),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          rating,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            color: isDark ? const Color(0xFF67C83B) : primaryGreen,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: List.generate(
-                                5,
-                                (i) => const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF2A439)),
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isNarrowBanner
+                                ? (constraints.maxWidth - 88).clamp(80.0, 260.0)
+                                : 170.0,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Wrap(
+                                spacing: 1,
+                                children: List.generate(
+                                  5,
+                                  (i) => const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF2A439)),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              'Comprador ejemplar y confiable',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Comprador ejemplar y confiable',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
                         ),
+                      ],
+                    ),
+                    Text(
+                      '98% satisfacción',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '98% satisfacción',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 14),
 
@@ -1793,9 +1808,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
     final statusColor = isCompleted
         ? (isDark ? const Color(0xFF80C652) : const Color(0xFF016042))
         : (isDark ? const Color(0xFFFF6B6B) : const Color(0xFFBA1A1A));
-    final statusBgColor = isCompleted
-        ? (isDark ? const Color(0xFF80C652).withValues(alpha: 0.15) : const Color(0xFF016042).withValues(alpha: 0.1))
-        : (isDark ? const Color(0xFFFF6B6B).withValues(alpha: 0.15) : const Color(0xFFBA1A1A).withValues(alpha: 0.1));
+    final statusIcon = isCompleted ? Icons.check_circle_rounded : Icons.cancel_rounded;
     final statusLabel = isCompleted ? 'COMPLETADO' : 'CANCELADO';
     final borderColor = isDark ? const Color(0xFF22382E) : const Color(0xFFE2E8F0);
 
@@ -1859,22 +1872,22 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: statusBgColor,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          color: statusColor,
-                          letterSpacing: 0.5,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(statusIcon, size: 12, color: statusColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          statusLabel,
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: statusColor,
+                            letterSpacing: 0.4,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -1950,42 +1963,48 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      unitPrice.contains('/') ? unitPrice : '$unitPrice / $unit',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        unitPrice.contains('/') ? unitPrice : '$unitPrice / $unit',
+                        style: TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                        ),
                       ),
-                    ),
-                    RichText(
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Total: ',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 11,
-                              color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Total: ',
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                fontSize: 11,
+                                color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                              ),
                             ),
-                          ),
-                          TextSpan(
-                            text: totalPrice,
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
+                            TextSpan(
+                              text: totalPrice,
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),

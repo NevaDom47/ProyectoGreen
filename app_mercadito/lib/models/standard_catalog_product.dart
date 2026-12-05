@@ -98,6 +98,33 @@ class StandardCatalogProduct {
     }
   }
 
+  StandardCatalogProduct copyWith({
+    String? id,
+    String? name,
+    String? category,
+    String? defaultUnit,
+    String? skuPrefix,
+    List<String>? aliases,
+    double? referenceRetailPrice,
+    double? referenceWholesalePrice,
+    String? sampleImage,
+    String? description,
+  }) {
+    return StandardCatalogProduct(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      defaultUnit: defaultUnit ?? this.defaultUnit,
+      skuPrefix: skuPrefix ?? this.skuPrefix,
+      aliases: aliases ?? this.aliases,
+      referenceRetailPrice: referenceRetailPrice ?? this.referenceRetailPrice,
+      referenceWholesalePrice:
+          referenceWholesalePrice ?? this.referenceWholesalePrice,
+      sampleImage: sampleImage ?? this.sampleImage,
+      description: description ?? this.description,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,

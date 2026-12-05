@@ -76,15 +76,11 @@ void main() {
     HttpOverrides.global = null;
   });
 
-  setUp(() {
-    globalCart.value = [];
-  });
-
   tearDown(() {
     stopGlobalFlashTimer();
   });
 
-  testWidgets('HomeFeedScreen displays Proveedor destacado section with products, tags, mode switcher, and cart functionality',
+  testWidgets('HomeFeedScreen displays Proveedor destacado section with products, tags, mode switcher, and Negociar button',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
@@ -134,25 +130,10 @@ void main() {
     expect(find.text('PRIMERA CALIDAD'), findsWidgets);
     expect(find.text('Villa Mella, Santo Domingo'), findsNothing);
 
-    // Check circular cart button exists on cards
-    final cartButtons = find.byIcon(Icons.shopping_cart_outlined);
-    expect(cartButtons, findsWidgets);
-
-    // Initial cart is empty
-    expect(globalCart.value.isEmpty, isTrue);
-
-    // Tap first cart button to add Doña Gallina to cart
-    await tester.tap(cartButtons.first);
-    await tester.pump();
-
-    // Verify SnackBar feedback
-    expect(find.textContaining('Añadido al carrito'), findsOneWidget);
-
-    // Verify item in globalCart
-    expect(globalCart.value.isNotEmpty, isTrue);
-    final vendor = globalCart.value.first;
-    expect(vendor['name'], 'Hipermercados Olé');
-    final items = vendor['items'] as List;
-    expect(items.any((item) => item['name'] == 'DOÑA GALLINA Caldo 6ud (131) (AP)'), isTrue);
+    // Check immediate negotiation button exists on cards
+    expect(find.byIcon(Icons.handshake_outlined), findsWidgets);
+    expect(find.text('Negociar'), findsWidgets);
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    expect(find.text('Agregar al carrito'), findsNothing);
   });
 }

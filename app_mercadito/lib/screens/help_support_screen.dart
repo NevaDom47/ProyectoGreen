@@ -393,9 +393,9 @@ class HelpSupportScreen extends StatelessWidget {
                       answer:
                           'Puedes usar la función de "Oferta" directamente en el chat con el vendedor para proponer un precio justo basado en el volumen de compra.',
                       steps: const [
-                        '1. Agregar al carrito el producto.',
-                        '2. Presionar Negociar.',
-                        '3. Chat con el proveedor para acordar un precio.',
+                        '1. Selecciona el producto que te interesa.',
+                        '2. Presiona Negociar para iniciar conversación inmediata.',
+                        '3. Chatea con el proveedor, aplica tus cupones y acuerda el precio.',
                       ],
                       primaryColor: primaryColor,
                       surfaceColor: surfaceColor,

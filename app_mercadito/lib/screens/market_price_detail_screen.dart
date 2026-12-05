@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/market_prices_service.dart';
 
 // ============================================================
 // Enums
@@ -219,44 +220,36 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
   Color get _surfaceVariant => _isDark ? const Color(0xFF192B23) : const Color(0xFFD9E3F4);
 
   static const _marketFullNames = [
-    'Merca Santo Domingo',
     'Mercado Nuevo',
-    'Mercado Los Minas',
-    'La Duarte',
+    'CONAPROPE',
+    'Los Mina',
+    'Villa Consuelo',
+    'Cristo Rey',
+    'MERCADOM',
     'Supermercados',
   ];
 
   static const _marketShortNames = [
-    'Merca Sto. Dom.',
     'Merc. Nuevo',
-    'Los Minas',
-    'La Duarte',
+    'CONAPROPE',
+    'Los Mina',
+    'V. Consuelo',
+    'Cristo Rey',
+    'MERCADOM',
     'Supermercados',
   ];
 
   static const _marketColors = [
-    Color(0xFF065F46), // green
-    Color(0xFF00415F), // teal
-    Color(0xFF904D00), // amber
-    Color(0xFFBA1A1A), // red
-    Color(0xFF4F46E5), // indigo/purple
+    Color(0xFF065F46), // Mercado Nuevo
+    Color(0xFF00415F), // CONAPROPE
+    Color(0xFF904D00), // Los Mina
+    Color(0xFF0E7490), // Villa Consuelo
+    Color(0xFFBA1A1A), // Cristo Rey
+    Color(0xFF15803D), // MERCADOM
+    Color(0xFF4F46E5), // Supermercados
   ];
 
-  static const _marketMultipliers = [0.91, 0.98, 1.01, 1.20, 1.30];
-  static const _marketLabels = [
-    'Precio más bajo',
-    'Venta Promedio',
-    'Precio elevado',
-    'Precio más alto',
-    'Venta al Detalle',
-  ];
-  static const _marketTypes = [
-    _EntryType.lowest,
-    _EntryType.stable,
-    _EntryType.high,
-    _EntryType.highest,
-    _EntryType.stable,
-  ];
+  static const _marketMultipliers = [0.92, 1.00, 0.96, 1.02, 1.04, 0.95, 1.15];
 
   // --- State ---
   _RangeFilter _selectedRange = _RangeFilter.day;
@@ -277,14 +270,24 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
 
   // --- Data ---
   late double _basePrice;
+  late Map<String, double?> _realMarketPrices;
   late Map<String, Map<_RangeFilter, List<double>>> _allData;
+
+  String get _currencySymbol =>
+      widget.item['currency']?.toString().trim().isNotEmpty == true
+          ? '${widget.item['currency']} '
+          : '\$';
+
+  bool get _hasRealMarketData => _realMarketPrices.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     _basePrice =
         double.tryParse(widget.item['price']?.toString() ?? '20') ?? 20.0;
+    _realMarketPrices = _extractRealMarketPrices();
     _allData = _generateAllData();
+    _selectFirstAvailableMarket();
 
     // Header fade+slide
     _headerAnimController = AnimationController(
@@ -316,6 +319,59 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _cardAnimController.forward();
     });
+
+    _loadRemoteHistory();
+  }
+
+  Map<String, double?> _extractRealMarketPrices() {
+    final key =
+        widget.isWholesale ? 'wholesaleMarketPrices' : 'retailMarketPrices';
+    final raw = widget.item[key];
+    if (raw is! Map) return {};
+    final parsed = <String, double?>{};
+    raw.forEach((k, v) {
+      final numVal = (v as num?)?.toDouble();
+      parsed[k.toString()] = (numVal != null && numVal > 0) ? numVal : null;
+    });
+    return parsed;
+  }
+
+  void _selectFirstAvailableMarket() {
+    if (!_hasRealMarketData) return;
+    for (int i = 0; i < _marketFullNames.length; i++) {
+      final p = _realMarketPrices[_marketFullNames[i]];
+      if (p != null && p > 0) {
+        _selectedMarketIndex = i;
+        return;
+      }
+    }
+  }
+
+  Future<void> _loadRemoteHistory() async {
+    final code = widget.item['code']?.toString() ?? '';
+    if (code.isEmpty) return;
+    final history = await MarketPricesService.instance.fetchHistory(
+      productCode: code,
+      isWholesale: widget.isWholesale,
+    );
+    if (!mounted || history.isEmpty) return;
+    setState(() {
+      for (int mi = 0; mi < _marketFullNames.length; mi++) {
+        final name = _marketFullNames[mi];
+        final pts = history
+            .map((h) => h.marketsPrices[name])
+            .whereType<double>()
+            .where((v) => v > 0)
+            .toList();
+        if (pts.length >= 2) {
+          _allData[name] = {
+            _RangeFilter.week: pts.length > 7 ? pts.sublist(pts.length - 7) : pts,
+            _RangeFilter.month: pts,
+            _RangeFilter.day: [pts.last],
+          };
+        }
+      }
+    });
   }
 
   @override
@@ -340,53 +396,86 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
   Map<String, Map<_RangeFilter, List<double>>> _generateAllData() {
     final out = <String, Map<_RangeFilter, List<double>>>{};
     for (int mi = 0; mi < _marketFullNames.length; mi++) {
-      final mb = _basePrice * _marketMultipliers[mi];
+      final marketName = _marketFullNames[mi];
+      final realPrice = _realMarketPrices[marketName];
+      final double mb;
+      if (_hasRealMarketData) {
+        mb = realPrice ?? 0.0;
+      } else {
+        mb = _basePrice * _marketMultipliers[mi];
+      }
       final seed = (_basePrice * 100).toInt() + mi * 31;
-      out[_marketFullNames[mi]] = {
-        _RangeFilter.week: _series(mb, 7, mb * 0.04, seed),
-        _RangeFilter.month: _series(mb, 8, mb * 0.025, seed + 7),
-        _RangeFilter.day: _series(mb, 24, mb * 0.012, seed + 13),
-      };
+      if (mb <= 0) {
+        out[marketName] = {
+          _RangeFilter.week: const [],
+          _RangeFilter.month: const [],
+          _RangeFilter.day: const [],
+        };
+      } else {
+        out[marketName] = {
+          _RangeFilter.week: _series(mb, 7, mb * 0.03, seed),
+          _RangeFilter.month: _series(mb, 8, mb * 0.02, seed + 7),
+          _RangeFilter.day: _series(mb, 24, mb * 0.01, seed + 13),
+        };
+      }
     }
     return out;
   }
 
   // ---- Derived getters ----
   List<double> get _currentValues =>
-      _allData[_marketFullNames[_selectedMarketIndex]]![_selectedRange]!;
+      _allData[_marketFullNames[_selectedMarketIndex]]![_selectedRange] ??
+      const [];
 
   Color get _selectedMarketColor {
     if (_isDark) {
       const darkColors = [
-        Color(0xFF80C652), // green
-        Color(0xFF38BDF8), // teal
-        Color(0xFFFBBF24), // amber
-        Color(0xFFF87171), // red
-        Color(0xFFA78BFA), // indigo/purple
+        Color(0xFF80C652),
+        Color(0xFF38BDF8),
+        Color(0xFFFBBF24),
+        Color(0xFF22D3EE),
+        Color(0xFFF87171),
+        Color(0xFF34D399),
+        Color(0xFFA78BFA),
       ];
       return darkColors[_selectedMarketIndex.clamp(0, darkColors.length - 1)];
     }
     return _marketColors[_selectedMarketIndex.clamp(0, _marketColors.length - 1)];
   }
 
-  double _getMarketDisplayPrice(int i) {
-    final vals = _allData[_marketFullNames[i]]![_selectedRange]!;
+  double? _getMarketDisplayPrice(int i) {
+    final marketName = _marketFullNames[i];
+    if (_hasRealMarketData && _realMarketPrices[marketName] == null) {
+      return null;
+    }
+    final vals = _allData[marketName]![_selectedRange] ?? const [];
     if (_touchedPointIndex != null && _touchedPointIndex! < vals.length) {
       return vals[_touchedPointIndex!];
-    } else {
-      return vals.isNotEmpty ? vals.first : _basePrice * _marketMultipliers[i];
     }
+    if (_hasRealMarketData) {
+      return _realMarketPrices[marketName];
+    }
+    return vals.isNotEmpty ? vals.first : _basePrice * _marketMultipliers[i];
   }
 
   double get _avgPrice {
+    if (_hasRealMarketData) {
+      final valid = <double>[];
+      for (int i = 0; i < _marketFullNames.length; i++) {
+        final p = _getMarketDisplayPrice(i);
+        if (p != null && p > 0) valid.add(p);
+      }
+      if (valid.isEmpty) return _basePrice;
+      final sum = valid.fold<double>(0.0, (a, b) => a + b);
+      return double.parse((sum / valid.length).toStringAsFixed(2));
+    }
     if (!widget.isWholesale) {
-      // Retail average price = Supermarkets (index 4)
-      return _getMarketDisplayPrice(4);
+      return _getMarketDisplayPrice(6) ?? _basePrice;
     }
     double sum = 0;
-    const wholesaleCount = 4; // Excludes Supermercados (index 4)
+    const wholesaleCount = 6;
     for (int i = 0; i < wholesaleCount; i++) {
-      sum += _getMarketDisplayPrice(i);
+      sum += _getMarketDisplayPrice(i) ?? 0.0;
     }
     return sum / wholesaleCount;
   }
@@ -905,7 +994,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                         runSpacing: 4,
                         children: [
                           Text(
-                            '\$${_avgPrice.toStringAsFixed(2)}',
+                            '$_currencySymbol${_avgPrice.toStringAsFixed(2)}',
                             style: GoogleFonts.manrope(
                               fontSize: 32,
                               fontWeight: FontWeight.w800,
@@ -915,7 +1004,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '/ ${widget.product['unit'] ?? 'kg'}',
+                            '/ ${widget.item['unit'] ?? widget.product['unit'] ?? 'lb'}',
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w400,
@@ -1044,7 +1133,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                             ),
                           ),
                           child: Text(
-                            '${_getTouchedLabel(_touchedPointIndex!)} \$${touchedPrice.toStringAsFixed(2)}',
+                            '${_getTouchedLabel(_touchedPointIndex!)} $_currencySymbol${touchedPrice.toStringAsFixed(2)}',
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -1069,6 +1158,37 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
             // ----- Chart area or Day Detail View -----
             if (_selectedRange == _RangeFilter.day)
               _buildDayDetailView()
+            else if (_currentValues.length < 2)
+              Container(
+                height: 160,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _outlineVariant.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 28,
+                      color: _onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Sin reporte en ${_marketFullNames[_selectedMarketIndex]} para este boletín.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: _onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              )
             else
               LayoutBuilder(
                 builder: (ctx, constraints) {
@@ -1187,9 +1307,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
   // ============================================================
   Widget _buildDayDetailView() {
     final color = _selectedMarketColor;
-    final currentPrice = _currentValues.isNotEmpty
-        ? _currentValues.first
-        : _basePrice * _marketMultipliers[_selectedMarketIndex];
+    final currentPrice = _getMarketDisplayPrice(_selectedMarketIndex);
 
     final selectedMarketFullName = _marketFullNames[_selectedMarketIndex];
     final monthVals =
@@ -1201,6 +1319,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     int totalCount = 0;
 
     for (final p in monthVals) {
+      if (p <= 0) continue;
       if (p < minPrice) {
         minPrice = p;
       }
@@ -1211,9 +1330,10 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
       totalCount++;
     }
 
-    final avgPrice = totalCount > 0 ? sumPrice / totalCount : _basePrice;
-    if (minPrice == double.infinity) minPrice = _basePrice;
-    if (maxPrice == double.negativeInfinity) maxPrice = _basePrice;
+    final fallbackRef = currentPrice ?? _avgPrice;
+    final avgPrice = totalCount > 0 ? sumPrice / totalCount : fallbackRef;
+    if (minPrice == double.infinity) minPrice = fallbackRef;
+    if (maxPrice == double.negativeInfinity) maxPrice = fallbackRef;
 
     return Column(
       children: [
@@ -1405,8 +1525,9 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     );
   }
 
-  Widget _buildDayReportCard(double price, Color color) {
-    final unit = widget.item['unit']?.toString() ?? 'kg';
+  Widget _buildDayReportCard(double? price, Color color) {
+    final unit = widget.item['unit']?.toString() ?? 'lb';
+    final hasPrice = price != null && price > 0;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -1422,31 +1543,38 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.verified_rounded, size: 14, color: color),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Reporte Oficial del Día',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: color,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.verified_rounded, size: 14, color: color),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'Reporte Oficial del Día',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '07:30 AM',
                 style: GoogleFonts.jetBrainsMono(
@@ -1471,53 +1599,64 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
           const SizedBox(height: 8),
 
           // Price row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    '\$${price.toStringAsFixed(2)}',
-                    style: GoogleFonts.manrope(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      color: color,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        hasPrice ? '$_currencySymbol${price.toStringAsFixed(2)}' : 'Sin reporte',
+                        style: GoogleFonts.manrope(
+                          fontSize: hasPrice ? 28 : 22,
+                          fontWeight: FontWeight.w800,
+                          color: hasPrice ? color : _onSurfaceVariant,
+                        ),
+                      ),
+                      if (hasPrice) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '/ $unit',
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: _onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _isDark ? const Color(0xFF24352D) : const Color(0xFFE2E9F9),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '— Sin cambio',
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _isDark ? const Color(0xFFAAB7B0) : const Color(0xFF3B4858),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '/ $unit',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: _onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
                 ),
-                decoration: BoxDecoration(
-                  color: _isDark ? const Color(0xFF24352D) : const Color(0xFFE2E9F9),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '— Sin cambio',
-                  style: GoogleFonts.jetBrainsMono(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _isDark ? const Color(0xFFAAB7B0) : const Color(0xFF3B4858),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -1530,7 +1669,10 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     required double maxPrice,
     required String selectedMarket,
   }) {
-    final unit = widget.product['unit'] as String? ?? 'kg';
+    final unit =
+        widget.item['unit']?.toString() ??
+        widget.product['unit'] as String? ??
+        'lb';
 
     Widget buildStatCard({
       required String title,
@@ -1561,24 +1703,33 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: _onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: _onSurfaceVariant,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 2),
                       Icon(icon, size: 12, color: color),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: GoogleFonts.manrope(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: color,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: GoogleFonts.manrope(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1615,13 +1766,13 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
         // Min Card
         buildStatCard(
           title: 'MÍNIMO',
-          value: '\$${minPrice.toStringAsFixed(2)}',
+          value: '$_currencySymbol${minPrice.toStringAsFixed(2)}',
           subtitle: 'Mínimo del Mes',
           color: _isDark ? const Color(0xFF80C652) : const Color(0xFF065F46),
           icon: Icons.arrow_downward_rounded,
           onTap: () => _showConceptDetailBottomSheet(
             title: 'Precio Mínimo del Mes',
-            value: '\$${minPrice.toStringAsFixed(2)}',
+            value: '$_currencySymbol${minPrice.toStringAsFixed(2)}',
             unit: unit,
             description:
                 'Es el valor más bajo registrado en el mes actual para $selectedMarket. Te permite visualizar la oferta más económica en este mercado.',
@@ -1635,13 +1786,13 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
         // Avg Card
         buildStatCard(
           title: 'PROMEDIO',
-          value: '\$${avgPrice.toStringAsFixed(2)}',
+          value: '$_currencySymbol${avgPrice.toStringAsFixed(2)}',
           subtitle: 'Promedio del Mes',
           color: _onSurface,
           icon: Icons.functions_rounded,
           onTap: () => _showConceptDetailBottomSheet(
             title: 'Precio Promedio del Mes',
-            value: '\$${avgPrice.toStringAsFixed(2)}',
+            value: '$_currencySymbol${avgPrice.toStringAsFixed(2)}',
             unit: unit,
             description:
                 'Es la media calculada entre los valores de cada día del mes actual para $selectedMarket. Sirve como referencia del costo habitual en este mercado.',
@@ -1655,13 +1806,13 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
         // Max Card
         buildStatCard(
           title: 'MÁXIMO',
-          value: '\$${maxPrice.toStringAsFixed(2)}',
+          value: '$_currencySymbol${maxPrice.toStringAsFixed(2)}',
           subtitle: 'Más alto del mes',
           color: _error,
           icon: Icons.arrow_upward_rounded,
           onTap: () => _showConceptDetailBottomSheet(
             title: 'Precio Máximo del Mes',
-            value: '\$${maxPrice.toStringAsFixed(2)}',
+            value: '$_currencySymbol${maxPrice.toStringAsFixed(2)}',
             unit: unit,
             description:
                 'Es el valor más alto registrado en el mes actual para $selectedMarket. Indica el precio máximo alcanzado en este mercado.',
@@ -1759,7 +1910,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
   }
 
   Widget _yLabel(double value) => Text(
-    '\$${value.toStringAsFixed(0)}',
+    '$_currencySymbol${value.toStringAsFixed(0)}',
     style: GoogleFonts.jetBrainsMono(
       fontSize: 9,
       color: _onSurfaceVariant.withValues(alpha: 0.7),
@@ -1768,22 +1919,25 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
 
   // Range filter chips
   Widget _buildRangeFilterRow() {
-    return Row(
-      children: [
-        _rangeChip(
-          'Semana',
-          _RangeFilter.week,
-          Icons.calendar_view_week_rounded,
-        ),
-        const SizedBox(width: 8),
-        _rangeChip('Mes', _RangeFilter.month, Icons.calendar_month_rounded),
-        const SizedBox(width: 8),
-        _rangeChip('Día', _RangeFilter.day, Icons.today_rounded),
-        if (_selectedRange == _RangeFilter.day) ...[
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _rangeChip(
+            'Semana',
+            _RangeFilter.week,
+            Icons.calendar_view_week_rounded,
+          ),
           const SizedBox(width: 8),
-          _dayPickerChip(),
+          _rangeChip('Mes', _RangeFilter.month, Icons.calendar_month_rounded),
+          const SizedBox(width: 8),
+          _rangeChip('Día', _RangeFilter.day, Icons.today_rounded),
+          if (_selectedRange == _RangeFilter.day) ...[
+            const SizedBox(width: 8),
+            _dayPickerChip(),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -1887,7 +2041,9 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                   Color(0xFF80C652),
                   Color(0xFF38BDF8),
                   Color(0xFFFBBF24),
+                  Color(0xFF22D3EE),
                   Color(0xFFF87171),
+                  Color(0xFF34D399),
                   Color(0xFFA78BFA),
                 ][i]
               : _marketColors[i];
@@ -1948,16 +2104,49 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     );
   }
 
+  _EntryType _classifyMarketPrice(double? price, List<double> validPrices) {
+    if (price == null || price <= 0 || validPrices.length < 2) {
+      return _EntryType.stable;
+    }
+    final minP = validPrices.reduce(math.min);
+    final maxP = validPrices.reduce(math.max);
+    if ((maxP - minP).abs() < 0.01) return _EntryType.stable;
+    if ((price - minP).abs() < 0.01) return _EntryType.lowest;
+    if ((price - maxP).abs() < 0.01) return _EntryType.highest;
+    if (price > _avgPrice) return _EntryType.high;
+    return _EntryType.stable;
+  }
+
+  String _labelForEntryType(_EntryType type, double? price) {
+    if (price == null || price <= 0) return 'Sin reporte en este boletín';
+    switch (type) {
+      case _EntryType.lowest:
+        return 'Precio más bajo';
+      case _EntryType.stable:
+        return 'En promedio oficial';
+      case _EntryType.high:
+        return 'Sobre el promedio';
+      case _EntryType.highest:
+        return 'Precio más alto';
+    }
+  }
+
   // ============================================================
-  // 3. Market comparison cards
+  // 3. Market comparison cards (6 Plazas Centrales)
   // ============================================================
   List<Widget> _buildMarketCards() {
-    const wholesaleCount = 4; // Excludes Supermercados (index 4)
+    const wholesaleCount = 6; // Excludes Supermercados (index 6)
+    final validPrices = <double>[];
+    for (int j = 0; j < _marketFullNames.length; j++) {
+      final pj = _getMarketDisplayPrice(j);
+      if (pj != null && pj > 0) validPrices.add(pj);
+    }
+
     return List.generate(wholesaleCount, (i) {
       final displayPrice = _getMarketDisplayPrice(i);
-      final type = _marketTypes[i];
-      final isHighest = type == _EntryType.highest;
-      final anim = _cardAnim(i);
+      final type = _classifyMarketPrice(displayPrice, validPrices);
+      final isHighest = type == _EntryType.highest && displayPrice != null;
+      final anim = _cardAnim(i.clamp(0, 3));
 
       return AnimatedBuilder(
         animation: anim,
@@ -1969,7 +2158,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
           padding: const EdgeInsets.only(bottom: 12),
           child: _buildOneMarketCard(
             name: _marketFullNames[i],
-            label: _marketLabels[i],
+            label: _labelForEntryType(type, displayPrice),
             price: displayPrice,
             type: type,
             isHighest: isHighest,
@@ -1985,8 +2174,9 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
   // 4. Supermarket comparison cards
   // ============================================================
   List<Widget> _buildSupermarketCards() {
-    const i = 4; // Supermercados index
+    const i = 6; // Supermercados index
     final displayPrice = _getMarketDisplayPrice(i);
+    final hasPrice = displayPrice != null && displayPrice > 0;
     final isSelected = _selectedMarketIndex == i;
     final anim = _cardAnim(0);
 
@@ -2049,12 +2239,15 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                       children: [
                         Row(
                           children: [
-                            Text(
-                              'Supermercados',
-                              style: GoogleFonts.inter(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: _onSurface,
+                            Flexible(
+                              child: Text(
+                                'Supermercados',
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: _onSurface,
+                                ),
                               ),
                             ),
                             if (isSelected) ...[
@@ -2084,7 +2277,9 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Venta al Detalle (Consumidor)',
+                          hasPrice
+                              ? 'Venta al Detalle (Consumidor)'
+                              : 'Sin reporte en este boletín',
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w400,
@@ -2108,11 +2303,15 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '\$${displayPrice.toStringAsFixed(2)}',
+                        hasPrice
+                            ? '$_currencySymbol${displayPrice.toStringAsFixed(2)}'
+                            : 'Sin reporte',
                         style: GoogleFonts.jetBrainsMono(
-                          fontSize: 16,
+                          fontSize: hasPrice ? 16 : 12,
                           fontWeight: FontWeight.w700,
-                          color: _isDark ? const Color(0xFFA78BFA) : const Color(0xFF4F46E5),
+                          color: hasPrice
+                              ? (_isDark ? const Color(0xFFA78BFA) : const Color(0xFF4F46E5))
+                              : _onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -2129,12 +2328,13 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
   Widget _buildOneMarketCard({
     required String name,
     required String label,
-    required double price,
+    required double? price,
     required _EntryType type,
     required bool isHighest,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final hasPrice = price != null && price > 0;
     Color priceColor;
     Color badgeBg;
     Color badgeIconColor;
@@ -2240,12 +2440,15 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                       children: [
                         Row(
                           children: [
-                            Text(
-                              name,
-                              style: GoogleFonts.inter(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: _onSurface,
+                            Flexible(
+                              child: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: _onSurface,
+                                ),
                               ),
                             ),
                             if (isSelected) ...[
@@ -2284,56 +2487,65 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
                     ),
                   ),
                   const SizedBox(width: 12),
-                  isHighest
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              'Elevado',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.4,
-                                color: _error,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '\$${price.toStringAsFixed(2)}',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: _error,
-                              ),
-                            ),
-                          ],
+                  !hasPrice
+                      ? Text(
+                          'Sin reporte',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _onSurfaceVariant,
+                          ),
                         )
-                      : Row(
-                          children: [
-                            Text(
-                              '\$${price.toStringAsFixed(2)}',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: priceColor,
-                              ),
+                      : isHighest
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Elevado',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.4,
+                                    color: _error,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$_currencySymbol${price.toStringAsFixed(2)}',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: _error,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Text(
+                                  '$_currencySymbol${price.toStringAsFixed(2)}',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: priceColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: badgeBg,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    icon,
+                                    size: 18,
+                                    color: badgeIconColor,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 18,
-                                color: badgeIconColor,
-                              ),
-                            ),
-                          ],
-                        ),
                 ],
               ),
             ),

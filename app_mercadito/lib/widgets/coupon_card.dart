@@ -183,13 +183,17 @@ class CouponCard extends StatelessWidget {
                                   children: [
                                     Icon(Icons.sell_outlined, size: 12, color: effectivePrimary),
                                     const SizedBox(width: 4),
-                                    Text(
-                                      'Código: ${code!}',
-                                      style: TextStyle(
-                                        color: effectivePrimary, 
-                                        fontSize: 10, 
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.0,
+                                    Flexible(
+                                      child: Text(
+                                        'Código: ${code!}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: effectivePrimary, 
+                                          fontSize: 10, 
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.0,
+                                        ),
                                       ),
                                     ),
                                   ],

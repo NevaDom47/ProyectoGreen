@@ -81,10 +81,6 @@ void main() {
     HttpOverrides.global = null;
   });
 
-  setUp(() {
-    globalCart.value = [];
-  });
-
   tearDown(() {
     stopGlobalFlashTimer();
   });

@@ -592,9 +592,6 @@ class InteractiveOrderCard extends StatelessWidget {
     final String cancelReason = order['cancel_reason'] ?? 'Sin acuerdo de precio';
 
     final isCompleted = status == 'Entregado' || status == 'Completado';
-    final badgeBg = isCompleted 
-        ? (isDark ? const Color(0xFF80C652).withValues(alpha: 0.15) : const Color(0xFF016042).withValues(alpha: 0.1))
-        : (isDark ? const Color(0xFFFF6B6B).withValues(alpha: 0.15) : const Color(0xFFBA1A1A).withValues(alpha: 0.1));
     final badgeText = isCompleted
         ? (isDark ? const Color(0xFF80C652) : const Color(0xFF016042))
         : (isDark ? const Color(0xFFFF6B6B) : const Color(0xFFBA1A1A));
@@ -603,325 +600,379 @@ class InteractiveOrderCard extends StatelessWidget {
 
     final cardBgColor = isDark ? const Color(0xFF16231D) : Colors.white;
     final borderColor = isDark ? const Color(0xFF22382E) : const Color(0xFFE2E8F0);
+    final metaText = isCompleted
+        ? '${date.toUpperCase()} • ${invoiceNo.toUpperCase()}'
+        : date.toUpperCase();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+    final Widget statusIndicator = Row(
+      key: ValueKey('order_status_inline_${isCompleted ? 'completed' : 'cancelled'}'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(badgeIcon, color: badgeText, size: 13),
+        const SizedBox(width: 4),
+        Text(
+          badgeLabel,
+          style: TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            color: badgeText,
+            letterSpacing: 0.4,
           ),
-        ],
+        ),
+      ],
+    );
+
+    final Widget metaLine = Text(
+      metaText,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
+        fontSize: 9,
+        fontWeight: FontWeight.w900,
+        color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+        letterSpacing: 0.8,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          children: [
-            // Top-right status badge
-            Positioned(
-              top: 14,
-              right: 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(9999),
+    );
+
+    final Widget leftPriceBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isCompleted ? 'Precio Inicial' : 'PRECIO OFERTADO',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
+            fontSize: 9.5,
+            fontWeight: FontWeight.w800,
+            color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          initialPrice,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+            decoration: isCompleted ? TextDecoration.lineThrough : null,
+            decorationColor: const Color(0xFFBA1A1A).withValues(alpha: 0.6),
+            decorationThickness: 2,
+          ),
+        ),
+      ],
+    );
+
+    Widget buildRightPriceBlock({required CrossAxisAlignment alignment}) {
+      return Column(
+        crossAxisAlignment: alignment,
+        children: [
+          Text(
+            (isCompleted ? 'PRECIO FINAL NEGOCIADO' : 'MOTIVO').toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              fontSize: 8.5,
+              fontWeight: FontWeight.w900,
+              color: isCompleted ? const Color(0xFF016042) : const Color(0xFFBA1A1A),
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 2),
+          if (!isCompleted)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 14,
+                  color: Color(0xFFBA1A1A),
                 ),
-                child: Row(
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    cancelReason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFBA1A1A),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: alignment == CrossAxisAlignment.start
+                  ? WrapAlignment.start
+                  : WrapAlignment.end,
+              spacing: 6,
+              runSpacing: 2,
+              children: [
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(badgeIcon, color: badgeText, size: 12),
-                    const SizedBox(width: 4),
-                    Text(
-                      badgeLabel,
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                        color: badgeText,
-                        letterSpacing: 0.5,
+                    Icon(
+                      Icons.handshake_outlined,
+                      size: 16,
+                      color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        finalPrice,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
+                if (totalPrice.isNotEmpty)
+                  Text(
+                    '(Total: $totalPrice)',
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                    ),
+                  ),
+              ],
             ),
+        ],
+      );
+    }
 
-            // Card content
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Product & Seller Row
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final isCompact = maxW < 360;
+        final isUltraCompact = maxW < 340;
+        final isLarge = maxW >= 540;
+        final cardPadding = isCompact ? 12.0 : 16.0;
+        final thumbSize = isCompact ? 68.0 : (isLarge ? 96.0 : 84.0);
+
+        return Container(
+          decoration: BoxDecoration(
+            color: cardBgColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(cardPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isCompact) ...[
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Imagen del producto (interactiva)
-                      GestureDetector(
-                        onTap: onProductTap,
-                        child: Container(
-                          width: 88,
-                          height: 88,
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F1815) : const Color(0xFFF1F4F0),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.image_outlined,
-                                color: Colors.grey,
-                                size: 32,
-                              ),
+                      Expanded(child: metaLine),
+                      const SizedBox(width: 8),
+                      statusIndicator,
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+
+                // Product & Seller Row
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Imagen del producto (interactiva)
+                    GestureDetector(
+                      onTap: onProductTap,
+                      child: Container(
+                        width: thumbSize,
+                        height: thumbSize,
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0F1815) : const Color(0xFFF1F4F0),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => const Icon(
+                              Icons.image_outlined,
+                              color: Colors.grey,
+                              size: 32,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      
-                      // Right side: Info details
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Metadata Uppercase block
-                            Text(
-                              isCompleted
-                                  ? '${date.toUpperCase()} • ${invoiceNo.toUpperCase()}'
-                                  : date.toUpperCase(),
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                                color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                                letterSpacing: 0.8,
-                              ),
+                    ),
+                    SizedBox(width: isCompact ? 12 : 14),
+
+                    // Right side: Info details
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!isCompact) ...[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: metaLine),
+                                const SizedBox(width: 8),
+                                statusIndicator,
+                              ],
                             ),
                             const SizedBox(height: 4),
-                            // Title (interactivo)
-                            GestureDetector(
-                              onTap: onProductTap,
-                              child: Text(
-                                title,
-                                style: TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark ? Colors.white : const Color(0xFF181D1A),
-                                  height: 1.2,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                          ],
+
+                          // Title (interactivo)
+                          GestureDetector(
+                            onTap: onProductTap,
+                            child: Text(
+                              title,
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                fontSize: isCompact ? 14 : 15,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? Colors.white : const Color(0xFF181D1A),
+                                height: 1.2,
                               ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 8),
-                            // Storefront Row (interactivo)
-                            GestureDetector(
-                              onTap: onProviderTap,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.storefront_outlined,
-                                    size: 14,
-                                    color: isDark ? const Color(0xFF67C83B) : const Color(0xFF016042),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      seller,
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? const Color(0xFF67C83B) : const Color(0xFF016042),
-                                        decoration: TextDecoration.underline,
-                                        decorationColor: (isDark ? const Color(0xFF67C83B) : const Color(0xFF016042)).withValues(alpha: 0.3),
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            // Cantidad de producto negociada
-                            Row(
+                          ),
+                          const SizedBox(height: 6),
+
+                          // Storefront Row (interactivo)
+                          GestureDetector(
+                            onTap: onProviderTap,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.inventory_2_outlined,
-                                  size: 13,
-                                  color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                                  Icons.storefront_outlined,
+                                  size: 14,
+                                  color: isDark ? const Color(0xFF67C83B) : const Color(0xFF016042),
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'Cantidad negociada: ',
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                                  ),
-                                ),
+                                const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    quantityLabel,
+                                    seller,
                                     style: TextStyle(
                                       fontFamily: 'Plus Jakarta Sans',
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark ? Colors.white : const Color(0xFF181D1A),
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark ? const Color(0xFF67C83B) : const Color(0xFF016042),
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: (isDark ? const Color(0xFF67C83B) : const Color(0xFF016042)).withValues(alpha: 0.3),
                                     ),
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: 6),
+
+                          // Cantidad de producto negociada
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 2,
+                            runSpacing: 2,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 3),
+                                child: Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 13,
+                                  color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                                ),
+                              ),
+                              Text(
+                                'Cantidad negociada: ',
+                                style: TextStyle(
+                                  fontFamily: 'Plus Jakarta Sans',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                                ),
+                              ),
+                              Text(
+                                quantityLabel,
+                                style: TextStyle(
+                                  fontFamily: 'Plus Jakarta Sans',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? Colors.white : const Color(0xFF181D1A),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
+                    ),
+                  ],
+                ),
+
+                // Divider
+                Container(
+                  height: 1,
+                  margin: EdgeInsets.only(top: isCompact ? 12 : 14, bottom: 12),
+                  color: isDark ? const Color(0xFF22382E) : const Color(0xFFE2E8F0),
+                ),
+
+                // Pricing block (adaptive for ultra-compact screens vs normal/large screens)
+                if (isUltraCompact)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      leftPriceBlock,
+                      const SizedBox(height: 10),
+                      buildRightPriceBlock(alignment: CrossAxisAlignment.start),
                     ],
-                  ),
-
-                  // Divider
-                  Container(
-                    height: 1,
-                    margin: const EdgeInsets.only(top: 14, bottom: 12),
-                    color: isDark ? const Color(0xFF22382E) : const Color(0xFFE2E8F0),
-                  ),
-
-                  // Pricing Row details
+                  )
+                else
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      // Left pricing block
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            (isCompleted ? 'PRECIO UNITARIO INICIAL' : 'PRECIO OFERTADO').toUpperCase(),
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 8,
-                              fontWeight: FontWeight.w900,
-                              color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            initialPrice,
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                              decoration: isCompleted ? TextDecoration.lineThrough : null,
-                              decorationColor: const Color(0xFFBA1A1A).withValues(alpha: 0.6),
-                              decorationThickness: 2,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Right pricing block
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              (isCompleted ? 'PRECIO FINAL NEGOCIADO' : 'MOTIVO').toUpperCase(),
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 8,
-                                fontWeight: FontWeight.w900,
-                                color: isCompleted ? const Color(0xFF016042) : const Color(0xFFBA1A1A),
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            if (!isCompleted)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.warning_amber_rounded,
-                                    size: 14,
-                                    color: Color(0xFFBA1A1A),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      cancelReason,
-                                      style: const TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFFBA1A1A),
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                alignment: WrapAlignment.end,
-                                spacing: 6,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.handshake_outlined,
-                                        size: 16,
-                                        color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        finalPrice,
-                                        style: TextStyle(
-                                          fontFamily: 'Plus Jakarta Sans',
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w900,
-                                          color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (totalPrice.isNotEmpty)
-                                    Text(
-                                      '(Total: $totalPrice)',
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                          ],
+                      Flexible(flex: 4, child: leftPriceBlock),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 6,
+                        child: buildRightPriceBlock(
+                          alignment: CrossAxisAlignment.end,
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -186,7 +186,7 @@ class _ProvidersMapScreenState extends State<ProvidersMapScreen> {
           // 3. Floating Map Controls (Zoom in/out, Recenter)
           Positioned(
             right: 16,
-            bottom: _selectedProvider != null ? 220 : 36,
+            bottom: _selectedProvider != null ? 300 : 108,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -282,7 +282,7 @@ class _ProvidersMapScreenState extends State<ProvidersMapScreen> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: 88,
               child: SafeArea(
                 top: false,
                 child: ProviderMapCard(

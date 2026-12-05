@@ -849,8 +849,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         context.push('/providers');
         break;
 
-      case NotificationActionType.viewCart:
-        context.push('/cart');
+      case NotificationActionType.viewAlerts:
+        context.push('/alerts');
         break;
 
       case NotificationActionType.openUrl:

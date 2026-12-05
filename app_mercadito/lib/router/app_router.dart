@@ -30,7 +30,6 @@ import '../screens/change_password_screen.dart';
 import '../screens/legal_policies_screen.dart';
 import '../screens/coupons_screen.dart';
 import '../screens/coupons_manager_screen.dart';
-import '../screens/cart_screen.dart';
 import '../screens/provider_profile_screen.dart';
 import '../screens/quality_products_screen.dart';
 import '../screens/account_config_screen.dart';
@@ -177,24 +176,10 @@ final GoRouter appRouter = GoRouter(
       ),
     ),
     GoRoute(
-      path: '/cart-screen',
-      pageBuilder: (context, state) => buildSmoothTransitionPage(
-        state: state,
-        child: const CartScreen(),
-      ),
-    ),
-    GoRoute(
       path: '/providers-screen',
       pageBuilder: (context, state) => buildSmoothTransitionPage(
         state: state,
         child: const ProvidersScreen(),
-      ),
-    ),
-    GoRoute(
-      path: '/providers-map',
-      pageBuilder: (context, state) => buildSmoothTransitionPage(
-        state: state,
-        child: ProvidersMapScreen(),
       ),
     ),
     GoRoute(
@@ -210,8 +195,8 @@ final GoRouter appRouter = GoRouter(
         final path = state.uri.path;
         if (path.startsWith('/home')) {
           currentIndex = 0;
-        } else if (path.startsWith('/cart')) {
-          currentIndex = 1;
+        } else if (path.startsWith('/providers-map')) {
+          currentIndex = 1; // mapa de proveedores
         } else if (path.startsWith('/search') || path.startsWith('/market')) {
           currentIndex = 2; // mercado
         } else if (path.startsWith('/providers')) {
@@ -258,19 +243,6 @@ final GoRouter appRouter = GoRouter(
                   Tween(begin: const Offset(-1.0, 0.0), end: Offset.zero)
                       .chain(CurveTween(curve: Curves.easeOutCubic)),
                 ),
-                child: child,
-              );
-            },
-          ),
-        ),
-        GoRoute(
-          path: '/cart',
-          pageBuilder: (context, state) => CustomTransitionPage(
-            key: state.pageKey,
-            child: const CartScreen(),
-            transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              return SlideTransition(
-                position: animation.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))),
                 child: child,
               );
             },

@@ -2,6 +2,21 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../models/coupon_model.dart';
 
+@immutable
+class CouponApplicabilityResult {
+  final Coupon coupon;
+  final bool isApplicable;
+  final String? reason;
+  final double estimatedDiscount;
+
+  const CouponApplicabilityResult({
+    required this.coupon,
+    required this.isApplicable,
+    this.reason,
+    this.estimatedDiscount = 0.0,
+  });
+}
+
 class ClaimCouponResult {
   final bool success;
   final String message;
@@ -48,11 +63,11 @@ class CouponsService {
         ),
         rule: CouponRule(
           scope: CouponScope.allProducts,
-          minPurchase: 1500.0,
+          minPurchase: 0.0,
           totalUsageLimit: 100,
           usagePerBuyer: 1,
-          startDate: DateTime(now.year, 9, 1),
-          endDate: DateTime(now.year, 9, 30),
+          startDate: now.subtract(const Duration(days: 10)),
+          endDate: now.add(const Duration(days: 30)),
         ),
         target: const CouponTarget(audience: CouponAudience.allBuyers),
         status: CouponStatus.active,
@@ -84,8 +99,8 @@ class CouponsService {
           minPurchase: 2000.0,
           totalUsageLimit: 150,
           usagePerBuyer: 2,
-          startDate: DateTime(now.year, 9, 5),
-          endDate: DateTime(now.year, 10, 15),
+          startDate: now.subtract(const Duration(days: 10)),
+          endDate: now.add(const Duration(days: 35)),
         ),
         target: const CouponTarget(audience: CouponAudience.allBuyers),
         status: CouponStatus.active,
@@ -116,8 +131,8 @@ class CouponsService {
           minPurchase: 1200.0,
           totalUsageLimit: 50,
           usagePerBuyer: 1,
-          startDate: DateTime(now.year, 8, 15),
-          endDate: DateTime(now.year, 10, 31),
+          startDate: now.subtract(const Duration(days: 10)),
+          endDate: now.add(const Duration(days: 40)),
         ),
         target: const CouponTarget(
           audience: CouponAudience.inactiveBuyers,
@@ -181,11 +196,11 @@ class CouponsService {
         ),
         rule: CouponRule(
           scope: CouponScope.allProducts,
-          minPurchase: 3000.0,
+          minPurchase: 20.0,
           totalUsageLimit: 40,
           usagePerBuyer: 1,
-          startDate: DateTime(now.year, 9, 1),
-          endDate: DateTime(now.year, 10, 30),
+          startDate: now.subtract(const Duration(days: 10)),
+          endDate: now.add(const Duration(days: 45)),
         ),
         target: const CouponTarget(audience: CouponAudience.newBuyers),
         status: CouponStatus.active,
@@ -696,5 +711,167 @@ class CouponsService {
       success: false,
       message: 'El código de cupón "$cleanCode" no es válido o ha expirado.',
     );
+  }
+
+  /// Calcula el ahorro monetario directo del cupón sobre un subtotal dado.
+  double calculateDiscount(Coupon coupon, double subtotal) {
+    if (subtotal <= 0) return 0.0;
+    switch (coupon.benefit.type) {
+      case CouponBenefitType.percentage:
+        return subtotal * (coupon.benefit.value / 100.0);
+      case CouponBenefitType.fixedAmount:
+        return coupon.benefit.value.clamp(0.0, subtotal);
+      case CouponBenefitType.freeShipping:
+      case CouponBenefitType.twoForOne:
+      case CouponBenefitType.giftProduct:
+      case CouponBenefitType.specialPrice:
+        return 0.0;
+    }
+  }
+
+  String _normalizeText(String input) {
+    return input
+        .toLowerCase()
+        .trim()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u')
+        .replaceAll('ñ', 'n');
+  }
+
+  bool _matchesCategoryTarget(
+    String targetCategory,
+    String productName,
+    String? category,
+    List<String> tags,
+  ) {
+    final target = _normalizeText(targetCategory);
+    if (target.isEmpty) return false;
+
+    final candidates = <String>[
+      _normalizeText(productName),
+      if (category != null) _normalizeText(category),
+      ...tags.map(_normalizeText),
+    ].where((e) => e.isNotEmpty).toList();
+
+    for (final c in candidates) {
+      if (c == target || c.contains(target) || target.contains(c)) {
+        return true;
+      }
+      if ((target.contains('vegetal') ||
+              target.contains('verdura') ||
+              target.contains('hortaliza')) &&
+          (c.contains('vegetal') ||
+              c.contains('verdura') ||
+              c.contains('hortaliza') ||
+              c.contains('tuberculo'))) {
+        return true;
+      }
+      if (target.contains('organic') && c.contains('organic')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Evalúa si un cupón aplica a la negociación actual y calcula el descuento estimado.
+  CouponApplicabilityResult evaluateCouponForNegotiation({
+    required Coupon coupon,
+    required double subtotal,
+    required String productName,
+    String? category,
+    List<String> tags = const [],
+    String? sku,
+    String? productId,
+  }) {
+    if (coupon.status != CouponStatus.active ||
+        DateTime.now().isAfter(coupon.rule.endDate)) {
+      return CouponApplicabilityResult(
+        coupon: coupon,
+        isApplicable: false,
+        reason: 'Cupón vencido o inactivo',
+      );
+    }
+
+    if (coupon.rule.scope == CouponScope.specificCategories) {
+      final matchesCat = coupon.rule.targetCategories.any(
+        (cat) => _matchesCategoryTarget(cat, productName, category, tags),
+      );
+      if (!matchesCat) {
+        return CouponApplicabilityResult(
+          coupon: coupon,
+          isApplicable: false,
+          reason: 'Solo aplica en: ${coupon.rule.targetCategories.join(", ")}',
+        );
+      }
+    } else if (coupon.rule.scope == CouponScope.specificProducts) {
+      final normName = _normalizeText(productName);
+      final normSku = _normalizeText(sku ?? '');
+      final normId = _normalizeText(productId ?? '');
+      final matchesProduct = coupon.rule.targetProducts.any((tp) {
+        final normTarget = _normalizeText(tp);
+        return normTarget == normName ||
+            (normSku.isNotEmpty && normTarget == normSku) ||
+            (normId.isNotEmpty && normTarget == normId) ||
+            normName.contains(normTarget);
+      });
+      if (!matchesProduct) {
+        return CouponApplicabilityResult(
+          coupon: coupon,
+          isApplicable: false,
+          reason: 'No aplica para este producto',
+        );
+      }
+    }
+
+    if (subtotal < coupon.rule.minPurchase) {
+      return CouponApplicabilityResult(
+        coupon: coupon,
+        isApplicable: false,
+        reason: 'Compra mínima RD\$ ${coupon.rule.minPurchase.toStringAsFixed(0)}',
+      );
+    }
+
+    return CouponApplicabilityResult(
+      coupon: coupon,
+      isApplicable: true,
+      estimatedDiscount: calculateDiscount(coupon, subtotal),
+    );
+  }
+
+  /// Evalúa todos los cupones activos del comprador para la negociación dada,
+  /// ordenando primero los aplicables (mayor ahorro primero) y luego los no aplicables.
+  List<CouponApplicabilityResult> evaluateCouponsForNegotiation({
+    required double subtotal,
+    required String productName,
+    String? category,
+    List<String> tags = const [],
+    String? sku,
+    String? productId,
+  }) {
+    final results = activeBuyerCouponsNotifier.value
+        .map(
+          (coupon) => evaluateCouponForNegotiation(
+            coupon: coupon,
+            subtotal: subtotal,
+            productName: productName,
+            category: category,
+            tags: tags,
+            sku: sku,
+            productId: productId,
+          ),
+        )
+        .toList();
+
+    results.sort((a, b) {
+      if (a.isApplicable != b.isApplicable) {
+        return a.isApplicable ? -1 : 1;
+      }
+      return b.estimatedDiscount.compareTo(a.estimatedDiscount);
+    });
+    return results;
   }
 }

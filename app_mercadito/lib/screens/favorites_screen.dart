@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../data/global_state.dart';
+import '../services/sound_service.dart';
+import '../utils/negotiation_chat_helper.dart';
 import '../widgets/animated_favorite_button.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/quality_info_bottom_sheet.dart';
@@ -297,113 +300,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> with TickerProviderSt
         ],
       ),
     );
-  }
-
-  void _runFlyToCartAnimation(BuildContext itemContext, Map<String, dynamic> data) {
-    final RenderBox? renderBox = itemContext.findRenderObject() as RenderBox?;
-    if (renderBox == null) return;
-    final Offset startPosition = renderBox.localToGlobal(Offset.zero);
-    final Size size = renderBox.size;
-    
-    final Size screenSize = MediaQuery.of(itemContext).size;
-    // Proximate cart icon in bottom nav bar
-    final Offset endPosition = Offset(screenSize.width * 0.35, screenSize.height - 40);
-
-    final overlay = Overlay.of(itemContext);
-    late OverlayEntry overlayEntry;
-    
-    AnimationController controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-
-    Animation<Offset> positionAnimation = Tween<Offset>(
-      begin: startPosition,
-      end: endPosition,
-    ).animate(CurvedAnimation(
-      parent: controller,
-      curve: Curves.easeInOutCubic,
-    ));
-
-    Animation<double> scaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.1,
-    ).animate(CurvedAnimation(
-      parent: controller,
-      curve: Curves.easeIn,
-    ));
-
-    overlayEntry = OverlayEntry(
-      builder: (context) {
-        return AnimatedBuilder(
-          animation: controller,
-          builder: (context, child) {
-            return Positioned(
-              left: positionAnimation.value.dx,
-              top: positionAnimation.value.dy,
-              child: Transform.scale(
-                scale: scaleAnimation.value,
-                child: Material(
-                  color: Colors.transparent,
-                  elevation: 12,
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    width: size.width,
-                    height: size.height,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 120,
-                          decoration: BoxDecoration(
-                            image: DecorationImage(
-                              image: NetworkImage(data['image'] ?? 'https://via.placeholder.com/150'),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-                        // Just an empty colored block to mimic card shape without complex rendering
-                        Expanded(child: Container(color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    overlay.insert(overlayEntry);
-    controller.forward().then((_) {
-      overlayEntry.remove();
-      controller.dispose();
-      
-      addToCart(data);
-      
-      ScaffoldMessenger.of(itemContext).clearSnackBars();
-      ScaffoldMessenger.of(itemContext).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.shopping_cart_checkout, color: Colors.white, size: 20),
-              const SizedBox(width: 12),
-              const Expanded(child: Text('Agregado al carrito exitosamente', style: TextStyle(fontWeight: FontWeight.bold))),
-            ],
-          ),
-          backgroundColor: const Color(0xFF016142),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    });
   }
 
   Widget _buildProductImage(String? src) {
@@ -999,48 +895,42 @@ class _FavoritesScreenState extends State<FavoritesScreen> with TickerProviderSt
                     const SizedBox(height: 5),
 
                     // Action Button
-                    Builder(
-                      builder: (btnContext) {
-                        return ValueListenableBuilder<List<Map<String, dynamic>>>(
-                          valueListenable: globalCart,
-                          builder: (context, cart, child) {
-                            final bool inCart = isInCart(itemForDetail);
-                            return SizedBox(
-                              width: double.infinity,
-                              height: 30,
-                              child: ElevatedButton.icon(
-                                onPressed: inCart
-                                    ? null
-                                    : () {
-                                        _runFlyToCartAnimation(btnContext, itemForDetail);
-                                      },
-                                icon: Icon(inCart ? Icons.check : Icons.shopping_cart_outlined, size: 12),
-                                label: Text(
-                                  inCart ? 'EN EL CARRITO' : 'AGREGAR AL CARRITO',
-                                  style: const TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.2,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryColor,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                                  disabledBackgroundColor: isDark ? Colors.grey[800] : Colors.grey[300],
-                                  disabledForegroundColor: isDark ? Colors.grey[500] : Colors.grey[600],
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  elevation: 0,
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
+                    SizedBox(
+                      width: double.infinity,
+                      height: 30,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          SoundService.playButtonClick();
+                          final negotiationPayload =
+                              buildNegotiationChatPayload(
+                            itemForDetail,
+                            unitPrice: parseProductPrice(displayPrice),
+                            isWholesale: isWholesale,
+                          );
+                          context.push('/chat-detail', extra: negotiationPayload);
+                        },
+                        icon: const Icon(Icons.handshake_outlined, size: 12),
+                        label: const Text(
+                          'NEGOCIAR',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
                     ),
                   ],
                 ),

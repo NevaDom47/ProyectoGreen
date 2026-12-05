@@ -29,7 +29,8 @@ void main() {
     expect(find.text('UBICACIÓN'), findsWidgets);
 
     // Check action button
-    expect(find.text('AGREGAR AL CARRITO'), findsWidgets);
+    expect(find.text('NEGOCIAR'), findsWidgets);
+    expect(find.text('AGREGAR AL CARRITO'), findsNothing);
 
     // Check switcher items
     expect(find.text('Detalle'), findsWidgets);
@@ -70,7 +71,7 @@ void main() {
 
     expect(find.byType(GridView), findsOneWidget);
     expect(find.text('CALIDAD'), findsWidgets);
-    expect(find.text('AGREGAR AL CARRITO'), findsWidgets);
+    expect(find.text('NEGOCIAR'), findsWidgets);
 
     // Verify retail_only and wholesale_only products appear
     expect(find.text('Solo al Detalle'), findsWidgets);

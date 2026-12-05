@@ -21,7 +21,7 @@ class TutorialService {
   void showNavTutorial(
     BuildContext context, {
     required GlobalKey homeKey,
-    required GlobalKey cartKey,
+    required GlobalKey mapKey,
     required GlobalKey marketKey,
     required GlobalKey providersKey,
     required GlobalKey chatsKey,
@@ -48,7 +48,7 @@ class TutorialService {
     final targets = _createNavTargets(
       context: context,
       homeKey: homeKey,
-      cartKey: cartKey,
+      mapKey: mapKey,
       marketKey: marketKey,
       providersKey: providersKey,
       chatsKey: chatsKey,
@@ -1037,7 +1037,7 @@ class TutorialService {
                 totalSteps: 3,
                 title: 'Herramientas de Mercado',
                 description:
-                    'Consulta Precios de referencia oficiales, Noticias del sector agropecuario y Tendencias de oferta y demanda.',
+                    'Consulta Precios de referencia oficiales del Ministerio de Agricultura y Noticias actualizadas del sector agropecuario.',
                 icon: Icons.query_stats_rounded,
                 isLastStep: false,
               );
@@ -1083,7 +1083,7 @@ class TutorialService {
                 controller: controller,
                 stepNumber: 3,
                 totalSteps: 3,
-                title: 'Tendencias y Variaciones',
+                title: 'Precios y Variaciones',
                 description:
                     'Compara precios promedios, variaciones porcentuales por producto y detalles por variedad para negociar informado.',
                 icon: Icons.trending_up_rounded,
@@ -1100,7 +1100,7 @@ class TutorialService {
   List<TargetFocus> _createNavTargets({
     required BuildContext context,
     required GlobalKey homeKey,
-    required GlobalKey cartKey,
+    required GlobalKey mapKey,
     required GlobalKey marketKey,
     required GlobalKey providersKey,
     required GlobalKey chatsKey,
@@ -1132,10 +1132,10 @@ class TutorialService {
         ],
       ),
 
-      // 2. Carrito
+      // 2. Mapa de Proveedores
       TargetFocus(
-        identify: "nav_cart",
-        keyTarget: cartKey,
+        identify: "nav_map",
+        keyTarget: mapKey,
         shape: ShapeLightFocus.Circle,
         radius: 32,
         contents: [
@@ -1147,10 +1147,10 @@ class TutorialService {
                 controller: controller,
                 stepNumber: 2,
                 totalSteps: 5,
-                title: 'Carrito de Compras',
+                title: 'Mapa de Proveedores',
                 description:
-                    'Gestiona tus productos agregados, cambia entre venta al por mayor o al detalle y calcula los precios antes de empezar la negociación.',
-                icon: Icons.shopping_cart_rounded,
+                    'Explora productores y fincas cercanas en el mapa interactivo de RD, filtra por especialidad y consulta su perfil al instante.',
+                icon: Icons.map_rounded,
                 isLastStep: false,
               );
             },

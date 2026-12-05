@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/global_state.dart';
+import '../services/sound_service.dart';
+import '../utils/negotiation_chat_helper.dart';
 import '../widgets/animated_discount_badge.dart';
 import '../widgets/animated_favorite_button.dart';
 import '../widgets/product_reviews_modal.dart';
@@ -432,46 +435,31 @@ class _QualityProductsScreenState extends State<QualityProductsScreen> {
     }
   }
 
-  void _handleAddToCart(BuildContext context, Map<String, dynamic> item) {
+  void _handleStartNegotiation(BuildContext context, Map<String, dynamic> item) {
+    HapticFeedback.selectionClick();
+    SoundService.playButtonClick();
+
     final name = (item['title'] ?? item['name'] ?? '').toString();
     final currentMode = _selectedProductModes[name] ?? 'retail';
     final isWholesale = currentMode == 'wholesale';
     final providerName = widget.provider?['name'] ?? 'Huerta Los Arcos';
 
-    final cartItem = Map<String, dynamic>.from(item);
-    cartItem['name'] = name;
-    cartItem['selectedMode'] = isWholesale ? 'wholesale' : 'retail';
-    cartItem['saleType'] = isWholesale ? 'Por Mayor' : 'Al Detalle';
-    cartItem['isWholesale'] = isWholesale;
-    cartItem['price'] = isWholesale
+    final negotiationItem = Map<String, dynamic>.from(item);
+    negotiationItem['name'] = name;
+    negotiationItem['selectedMode'] = isWholesale ? 'wholesale' : 'retail';
+    negotiationItem['saleType'] = isWholesale ? 'Por Mayor' : 'Al Detalle';
+    negotiationItem['isWholesale'] = isWholesale;
+    negotiationItem['price'] = isWholesale
         ? (item['wholesalePrice'] ?? item['price'])
         : item['price'];
-    cartItem['provider'] = providerName;
-    cartItem['supplier'] = providerName;
+    negotiationItem['provider'] = providerName;
+    negotiationItem['supplier'] = providerName;
 
-    addToCart(cartItem);
-
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.shopping_cart_checkout, color: Colors.white, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '¡${item['title'] ?? item['name']} agregado al carrito!',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF285E44),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 2),
-      ),
+    final payload = buildNegotiationChatPayload(
+      negotiationItem,
+      isWholesale: isWholesale,
     );
+    context.push('/chat-detail', extra: payload);
   }
 
   @override
@@ -1436,15 +1424,15 @@ class _QualityProductsScreenState extends State<QualityProductsScreen> {
 
                     const Spacer(),
 
-                    // Agregar al carrito Button
+                    // Negociar Button
                     SizedBox(
                       width: double.infinity,
                       height: 34,
                       child: ElevatedButton.icon(
-                        onPressed: () => _handleAddToCart(context, item),
-                        icon: const Icon(Icons.shopping_cart_outlined, size: 15),
+                        onPressed: () => _handleStartNegotiation(context, item),
+                        icon: const Icon(Icons.handshake_outlined, size: 15),
                         label: const Text(
-                          'Agregar al carrito',
+                          'Negociar',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,

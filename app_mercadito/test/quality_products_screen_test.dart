@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:app_mercadito/screens/chat_detail_screen.dart';
 import 'package:app_mercadito/screens/product_detail_screen.dart';
 import 'package:app_mercadito/screens/quality_products_screen.dart';
 
@@ -116,7 +118,8 @@ void main() {
     expect(find.text('Fresas Extra'), findsOneWidget);
     expect(find.text('Oferta'), findsWidgets);
     expect(find.text('(128 reseñas)'), findsWidgets);
-    expect(find.text('Agregar al carrito'), findsWidgets);
+    expect(find.text('Negociar'), findsWidgets);
+    expect(find.text('Agregar al carrito'), findsNothing);
 
     final exception = tester.takeException();
     expect(exception, isNull);
@@ -166,12 +169,28 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: QualityProductsScreen(
-          quality: 'Primera Calidad',
-          provider: mockProvider,
+    final router = GoRouter(
+      initialLocation: '/quality',
+      routes: [
+        GoRoute(
+          path: '/quality',
+          builder: (context, state) => QualityProductsScreen(
+            quality: 'Primera Calidad',
+            provider: mockProvider,
+          ),
         ),
+        GoRoute(
+          path: '/chat-detail',
+          builder: (context, state) => ChatDetailScreen(
+            provider: state.extra as Map<String, dynamic>?,
+          ),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
       ),
     );
 
@@ -186,13 +205,14 @@ void main() {
     // Wholesale price should be shown
     expect(find.text('POR MAYOR'), findsWidgets);
 
-    // Tap Agregar al carrito
-    final addCartButton = find.text('Agregar al carrito').first;
-    await tester.ensureVisible(addCartButton);
+    // Tap Negociar
+    final negotiateButton = find.text('Negociar').first;
+    await tester.ensureVisible(negotiateButton);
     await tester.pumpAndSettle();
-    await tester.tap(addCartButton);
+    await tester.tap(negotiateButton);
     await tester.pump();
-    expect(find.textContaining('agregado al carrito'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ChatDetailScreen), findsOneWidget);
 
     final exception = tester.takeException();
     expect(exception, isNull);

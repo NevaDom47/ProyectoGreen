@@ -117,7 +117,8 @@ void main() {
     expect(find.text('Por Mayor'), findsWidgets);
 
     // Check action button homologated with Home card
-    expect(find.text('Agregar al carrito'), findsWidgets);
+    expect(find.text('Negociar'), findsWidgets);
+    expect(find.text('Agregar al carrito'), findsNothing);
 
     // Tap 'Por Mayor' on the first product card
     await tester.tap(find.text('Por Mayor').first);
@@ -153,7 +154,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Calidad: Primera'), findsOneWidget);
-    expect(find.text('Agregar al carrito'), findsWidgets);
+    expect(find.text('Negociar'), findsWidgets);
     expect(find.text('CALIDAD'), findsWidgets);
     expect(find.text('(128 reseñas)'), findsWidgets);
     expect(find.text('PROVEEDOR'), findsNothing);

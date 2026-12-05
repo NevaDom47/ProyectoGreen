@@ -298,24 +298,6 @@ class _ProvidersScreenState extends State<ProvidersScreen> {
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0f231d) : const Color(0xFFf5f8f7),
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 60),
-        child: FloatingActionButton.extended(
-          heroTag: 'providers_map_fab',
-          onPressed: () => context.push('/providers-map'),
-          backgroundColor: const Color(0xFF285E44),
-          elevation: 4,
-          icon: const Icon(Icons.map_rounded, color: Colors.white, size: 20),
-          label: const Text(
-            'Ver Mapa RD',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -391,11 +373,7 @@ class _ProvidersScreenState extends State<ProvidersScreen> {
                     ),
                   ),
                 ),
-                IconButton(
-                  icon: Icon(Icons.map_outlined, color: theme.colorScheme.primary),
-                  tooltip: 'Ver en Mapa',
-                  onPressed: () => context.push('/providers-map'),
-                ),
+                const SizedBox(width: 48),
               ],
             ),
           ),

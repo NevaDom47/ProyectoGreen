@@ -3,13 +3,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app_mercadito/data/global_state.dart';
-import 'package:app_mercadito/screens/cart_screen.dart';
+import 'package:app_mercadito/screens/chat_detail_screen.dart';
 import 'package:app_mercadito/screens/flash_offers_screen.dart';
 import 'package:app_mercadito/screens/help_support_screen.dart';
 import 'package:app_mercadito/screens/negotiations_screen.dart';
 import 'package:app_mercadito/screens/product_detail_screen.dart';
+import 'package:app_mercadito/screens/providers_map_screen.dart';
 import 'package:app_mercadito/screens/search_screen.dart';
 import 'package:app_mercadito/screens/tasks_screen.dart';
+import 'package:app_mercadito/services/coupons_service.dart';
 import 'package:app_mercadito/theme/app_theme.dart';
 import 'package:app_mercadito/widgets/custom_bottom_nav_bar.dart';
 
@@ -92,43 +94,63 @@ void main() {
   }
 
   testWidgets(
-    'CartScreen displays all unit options cleanly without clipping at 1080x2400 (360x800 dp) and updates limits on tap',
+    'ChatDetailScreen with coupon selector and ProvidersMapScreen with BottomNavBar render cleanly without overflow at 1080x2400 (360x800 dp)',
     (WidgetTester tester) async {
       configureMobileViewport(tester);
+
+      CouponsService.instance.activeBuyerCouponsNotifier.value = [
+        CouponsService.instance.coupons.firstWhere((c) => c.code == 'COSECHA10'),
+        CouponsService.instance.coupons.firstWhere((c) => c.code == 'VERDE15'),
+      ];
 
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
-          home: const Scaffold(
-            extendBody: true,
-            body: CartScreen(),
-            bottomNavigationBar: CustomBottomNavBar(currentIndex: 1),
+          home: const ChatDetailScreen(
+            provider: {
+              'name': 'Finca La Esperanza',
+              'product': {
+                'name': 'Papa Blanca Alpha Extra Grande',
+                'category': 'Tubérculos',
+                'price': 22.50,
+                'originalPrice': 25.00,
+                'quantity': 5,
+                'unit': 'kg',
+              },
+            },
           ),
         ),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-      // Advance past the 600ms skeleton loading delay
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat_add_coupon_button')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('chat_add_coupon_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Confirma tu Negociación'), findsOneWidget);
-      expect(find.text('UNIDAD'), findsNWidgets(2));
-      expect(find.text('LIBRA'), findsNWidgets(2));
-      expect(find.text('SACO'), findsOneWidget);
-      expect(find.text('CAJA'), findsOneWidget);
+      expect(find.text('Cupones Aplicables'), findsOneWidget);
+      await tester.tap(find.text('Aplicar').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-      // Verify unit labels render at full readable width (not clipped to "UNID" or "D")
-      expect(tester.getSize(find.text('UNIDAD').first).width, greaterThan(35));
-      expect(tester.getSize(find.text('LIBRA').first).width, greaterThan(28));
-      expect(tester.getSize(find.text('SACO')).width, greaterThan(25));
-      expect(tester.getSize(find.text('CAJA')).width, greaterThan(25));
+      expect(find.byKey(const ValueKey('chat_applied_coupon_chip')), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-      // Verify initial limits and interactive switch to LIBRA
-      expect(find.text('Mín. 5 | Máx. 20'), findsNWidgets(2));
-      await tester.tap(find.text('LIBRA').first);
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            extendBody: true,
+            body: ProvidersMapScreen(),
+            bottomNavigationBar: const CustomBottomNavBar(currentIndex: 1),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Mín. 2 | Máx. 50'), findsOneWidget);
+      expect(find.text('Mapa'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -11,6 +11,13 @@
             "type": "dart"
         },
         {
+            "name": "app_mercadito (Emulador Android)",
+            "cwd": "app_mercadito",
+            "request": "launch",
+            "type": "dart",
+            "emulatorId": "Medium_Phone_API_37.0"
+        },
+        {
             "name": "app_mercadito (profile mode)",
             "cwd": "app_mercadito",
             "request": "launch",

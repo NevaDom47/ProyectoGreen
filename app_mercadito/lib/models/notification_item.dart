@@ -29,7 +29,7 @@ enum NotificationActionType {
   viewMarket,
   viewProduct,
   viewVendor,
-  viewCart,
+  viewAlerts,
   openUrl,
   dismiss,
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../data/global_state.dart';
+import '../services/sound_service.dart';
+import '../utils/negotiation_chat_helper.dart';
 import '../widgets/supplier_quick_view_bottom_sheet.dart';
 import '../widgets/quality_info_bottom_sheet.dart';
 import '../widgets/skeleton_loading.dart';
@@ -84,7 +87,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': true,
       'distance': 4.2,
-      'image': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDF4fUzPGSX592_YU4gqZe1p3VUwRebja4WL0DnDH5yTSAYkaRTrfuZinxjIuia7OxOMEmPomP57T7lYPKBOGOcXDZu4blV8E0vEouSIkR19xu4nV9rovZdEsh0VWKzl-nHf4oqtXfslTT9n5tRw5qiIw5nwCTt106Syb5tyTGhM2mdBmPqvoM4EKK7wP7Ha6ZcidD1by61ld-itwhNlFPnaJQKJOC-1FJ6s2wsjzHxKYeMuFgaLZ-iMHtz5IFBpPZdVa-ZeShjYbE'
+      'image':
+          'https://lh3.googleusercontent.com/aida-public/AB6AXuDF4fUzPGSX592_YU4gqZe1p3VUwRebja4WL0DnDH5yTSAYkaRTrfuZinxjIuia7OxOMEmPomP57T7lYPKBOGOcXDZu4blV8E0vEouSIkR19xu4nV9rovZdEsh0VWKzl-nHf4oqtXfslTT9n5tRw5qiIw5nwCTt106Syb5tyTGhM2mdBmPqvoM4EKK7wP7Ha6ZcidD1by61ld-itwhNlFPnaJQKJOC-1FJ6s2wsjzHxKYeMuFgaLZ-iMHtz5IFBpPZdVa-ZeShjYbE',
     },
     {
       'title': 'Tomate Bola Orgánico',
@@ -106,7 +110,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'retail_only',
       'verified': true,
       'distance': 3.0,
-      'image': 'https://lh3.googleusercontent.com/aida-public/AB6AXuBpkgELbOrgnfZCX2ldQAJntDk7MuvNzM2xj3ZX-s4hk6IEkRxT-JL21rrYl0wylUNhx6ss5tQZRgA-ez-zFDASz8N8vgHjeW2WOMuST9XT-TJ4kW4pnn_Ehc9qdjoobIZGbV2QsRsF2X6ZWKyht57UvloZOBtS1P1T9LuhL5_erze1q1BEaK7Go9ox0J6pBGX9OY6POaJ76vtgX8--SU6-LvdIQUtJHtKja8tfJH9dwUOexlUhPQ5SqBpdJ7O9w-LElo_r3a9IzeA'
+      'image':
+          'https://lh3.googleusercontent.com/aida-public/AB6AXuBpkgELbOrgnfZCX2ldQAJntDk7MuvNzM2xj3ZX-s4hk6IEkRxT-JL21rrYl0wylUNhx6ss5tQZRgA-ez-zFDASz8N8vgHjeW2WOMuST9XT-TJ4kW4pnn_Ehc9qdjoobIZGbV2QsRsF2X6ZWKyht57UvloZOBtS1P1T9LuhL5_erze1q1BEaK7Go9ox0J6pBGX9OY6POaJ76vtgX8--SU6-LvdIQUtJHtKja8tfJH9dwUOexlUhPQ5SqBpdJ7O9w-LElo_r3a9IzeA',
     },
     {
       'title': 'Maíz Blanco',
@@ -127,7 +132,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'wholesale_only',
       'verified': false,
       'distance': 18.0,
-      'image': 'https://storage.googleapis.com/a1aa/image/RjWzE83BfT1lI6I5qB1a3mQe6qQ7Gf11zVqA1Wq8zN4f20HnA.jpg'
+      'image':
+          'https://storage.googleapis.com/a1aa/image/RjWzE83BfT1lI6I5qB1a3mQe6qQ7Gf11zVqA1Wq8zN4f20HnA.jpg',
     },
     {
       'title': 'Frijol Flor de Mayo',
@@ -148,7 +154,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': true,
       'distance': 6.5,
-      'image': 'https://storage.googleapis.com/a1aa/image/eF3K8qZ21LqV1JvH4D2nN8gX7tY9bP4wT3kR5mS2eM1aP9pI.jpg' 
+      'image':
+          'https://storage.googleapis.com/a1aa/image/eF3K8qZ21LqV1JvH4D2nN8gX7tY9bP4wT3kR5mS2eM1aP9pI.jpg',
     },
     {
       'title': 'Alimento para Cerdos',
@@ -169,7 +176,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': false,
       'distance': 25.0,
-      'image': 'https://storage.googleapis.com/a1aa/image/M3bT1aY4qP2nK8gX7tY9bP4wT3kR5mS2eM1aP9pIeF3K8qZ21.jpg'
+      'image':
+          'https://storage.googleapis.com/a1aa/image/M3bT1aY4qP2nK8gX7tY9bP4wT3kR5mS2eM1aP9pIeF3K8qZ21.jpg',
     },
     {
       'title': 'Semilla de Sorgo',
@@ -190,7 +198,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': true,
       'distance': 12.0,
-      'image': 'https://storage.googleapis.com/a1aa/image/Y4qP2nK8gX7tY9bP4wT3kR5mS2eM1aP9pIeF3K8qZ21M3bT1a.jpg'
+      'image':
+          'https://storage.googleapis.com/a1aa/image/Y4qP2nK8gX7tY9bP4wT3kR5mS2eM1aP9pIeF3K8qZ21M3bT1a.jpg',
     },
     {
       'title': 'Queso Fresco',
@@ -211,7 +220,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': false,
       'distance': 9.0,
-      'image': 'https://storage.googleapis.com/a1aa/image/7tY9bP4wT3kR5mS2eM1aP9pIeF3K8qZ21M3bT1aY4qP2nK8gX.jpg'
+      'image':
+          'https://storage.googleapis.com/a1aa/image/7tY9bP4wT3kR5mS2eM1aP9pIeF3K8qZ21M3bT1aY4qP2nK8gX.jpg',
     },
     {
       'title': 'Huevo Blanco',
@@ -232,7 +242,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': true,
       'distance': 5.5,
-      'image': 'https://storage.googleapis.com/a1aa/image/wT3kR5mS2eM1aP9pIeF3K8qZ21M3bT1aY4qP2nK8gX7tY9bP4.jpg'
+      'image':
+          'https://storage.googleapis.com/a1aa/image/wT3kR5mS2eM1aP9pIeF3K8qZ21M3bT1aY4qP2nK8gX7tY9bP4.jpg',
     },
     {
       'title': 'Carne de Res Molida',
@@ -253,7 +264,8 @@ class _SearchScreenState extends State<SearchScreen> {
       'salesMode': 'both',
       'verified': false,
       'distance': 16.0,
-      'image': 'https://storage.googleapis.com/a1aa/image/P9pIeF3K8qZ21M3bT1aY4qP2nK8gX7tY9bP4wT3kR5mS2eM1a.jpg'
+      'image':
+          'https://storage.googleapis.com/a1aa/image/P9pIeF3K8qZ21M3bT1aY4qP2nK8gX7tY9bP4wT3kR5mS2eM1a.jpg',
     },
   ];
 
@@ -306,17 +318,31 @@ class _SearchScreenState extends State<SearchScreen> {
     if (item['sku'] != null && item['sku'].toString().trim().isNotEmpty) {
       return item['sku'].toString().trim();
     }
-    final name = (item['title'] ?? item['name'] ?? 'PROD').toString().replaceAll(' ', '').toUpperCase();
-    final nameCode = name.length >= 3 ? name.substring(0, 3) : name.padRight(3, 'X');
-    final cat = (item['category'] ?? 'GEN').toString().replaceAll(' ', '').toUpperCase();
-    final catCode = cat.length >= 3 ? cat.substring(0, 3) : cat.padRight(3, 'X');
+    final name = (item['title'] ?? item['name'] ?? 'PROD')
+        .toString()
+        .replaceAll(' ', '')
+        .toUpperCase();
+    final nameCode = name.length >= 3
+        ? name.substring(0, 3)
+        : name.padRight(3, 'X');
+    final cat = (item['category'] ?? 'GEN')
+        .toString()
+        .replaceAll(' ', '')
+        .toUpperCase();
+    final catCode = cat.length >= 3
+        ? cat.substring(0, 3)
+        : cat.padRight(3, 'X');
     return '$catCode-$nameCode-01';
   }
 
   List<Map<String, dynamic>> get _filteredProducts {
     var list = _allProducts.where((p) {
-      if (_activeCategory.isNotEmpty && p['category'] != _activeCategory && _activeCategory != 'Todos') return false;
-      
+      if (_activeCategory.isNotEmpty &&
+          p['category'] != _activeCategory &&
+          _activeCategory != 'Todos') {
+        return false;
+      }
+
       if (_activeQuery.isNotEmpty) {
         final sku = (p['sku'] ?? _getProductSku(p)).toString().toLowerCase();
         if (!p['title'].toString().toLowerCase().contains(_activeQuery) &&
@@ -339,7 +365,8 @@ class _SearchScreenState extends State<SearchScreen> {
       }
 
       // Rating filter
-      final double ratingVal = double.tryParse(p['rating']?.toString() ?? '0') ?? 0.0;
+      final double ratingVal =
+          double.tryParse(p['rating']?.toString() ?? '0') ?? 0.0;
       if (_minRating != null) {
         if (ratingVal < _minRating!) return false;
       } else if (_activeFilter == 'Mejor Valorados') {
@@ -362,14 +389,30 @@ class _SearchScreenState extends State<SearchScreen> {
     // Price sorting
     if (_priceSort == 'low_to_high' || _activeFilter == 'Menor Precio') {
       list.sort((a, b) {
-        final double priceA = double.tryParse((a['price'] ?? '0').toString().replaceAll('\$', '')) ?? 0.0;
-        final double priceB = double.tryParse((b['price'] ?? '0').toString().replaceAll('\$', '')) ?? 0.0;
+        final double priceA =
+            double.tryParse(
+              (a['price'] ?? '0').toString().replaceAll('\$', ''),
+            ) ??
+            0.0;
+        final double priceB =
+            double.tryParse(
+              (b['price'] ?? '0').toString().replaceAll('\$', ''),
+            ) ??
+            0.0;
         return priceA.compareTo(priceB);
       });
     } else if (_priceSort == 'high_to_low' || _activeFilter == 'Mayor Precio') {
       list.sort((a, b) {
-        final double priceA = double.tryParse((a['price'] ?? '0').toString().replaceAll('\$', '')) ?? 0.0;
-        final double priceB = double.tryParse((b['price'] ?? '0').toString().replaceAll('\$', '')) ?? 0.0;
+        final double priceA =
+            double.tryParse(
+              (a['price'] ?? '0').toString().replaceAll('\$', ''),
+            ) ??
+            0.0;
+        final double priceB =
+            double.tryParse(
+              (b['price'] ?? '0').toString().replaceAll('\$', ''),
+            ) ??
+            0.0;
         return priceB.compareTo(priceA);
       });
     }
@@ -392,7 +435,9 @@ class _SearchScreenState extends State<SearchScreen> {
               height: MediaQuery.of(context).size.height * 0.78,
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
               ),
               child: Column(
                 children: [
@@ -413,7 +458,11 @@ class _SearchScreenState extends State<SearchScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.tune_rounded, color: theme.colorScheme.primary, size: 22),
+                            Icon(
+                              Icons.tune_rounded,
+                              color: theme.colorScheme.primary,
+                              size: 22,
+                            ),
                             const SizedBox(width: 8),
                             const Text(
                               'Filtros de Mercado',
@@ -452,7 +501,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   const Divider(),
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
                       children: [
                         // 1. Verificación
                         Container(
@@ -465,7 +517,9 @@ class _SearchScreenState extends State<SearchScreen> {
                             border: Border.all(
                               color: _onlyVerified
                                   ? theme.colorScheme.primary
-                                  : (isDark ? Colors.grey[800]! : Colors.grey[300]!),
+                                  : (isDark
+                                        ? Colors.grey[800]!
+                                        : Colors.grey[300]!),
                               width: 1.2,
                             ),
                           ),
@@ -474,10 +528,16 @@ class _SearchScreenState extends State<SearchScreen> {
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                                  color: const Color(
+                                    0xFF0284C7,
+                                  ).withValues(alpha: 0.15),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.verified, color: Color(0xFF0284C7), size: 20),
+                                child: const Icon(
+                                  Icons.verified,
+                                  color: Color(0xFF0284C7),
+                                  size: 20,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -486,11 +546,17 @@ class _SearchScreenState extends State<SearchScreen> {
                                   children: [
                                     const Text(
                                       'Productos Verificados',
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
                                     ),
                                     Text(
                                       'Mostrar solo productos con proveedor certificado',
-                                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey[600],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -514,7 +580,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         // 2. Calificación
                         const Text(
                           'Calificación Mínima',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Wrap(
@@ -557,7 +626,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         // 3. Distancia
                         const Text(
                           'Distancia Máxima',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Wrap(
@@ -610,7 +682,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         // 4. Ordenar por Precio
                         const Text(
                           'Precio',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Wrap(
@@ -653,7 +728,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         // 5. Calidad
                         const Text(
                           'Calidad del Producto',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Wrap(
@@ -661,7 +739,9 @@ class _SearchScreenState extends State<SearchScreen> {
                           children: [
                             _buildModalFilterChip(
                               label: 'Todas',
-                              selected: _selectedQuality == null || _selectedQuality == 'Todas',
+                              selected:
+                                  _selectedQuality == null ||
+                                  _selectedQuality == 'Todas',
                               onSelected: (sel) {
                                 setModalState(() => _selectedQuality = null);
                                 setState(() {});
@@ -673,7 +753,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               label: '1ra Calidad',
                               selected: _selectedQuality == '1ra Calidad',
                               onSelected: (sel) {
-                                setModalState(() => _selectedQuality = '1ra Calidad');
+                                setModalState(
+                                  () => _selectedQuality = '1ra Calidad',
+                                );
                                 setState(() {});
                               },
                               theme: theme,
@@ -683,7 +765,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               label: '2da Calidad',
                               selected: _selectedQuality == '2da Calidad',
                               onSelected: (sel) {
-                                setModalState(() => _selectedQuality = '2da Calidad');
+                                setModalState(
+                                  () => _selectedQuality = '2da Calidad',
+                                );
                                 setState(() {});
                               },
                               theme: theme,
@@ -693,7 +777,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               label: '3ra Calidad',
                               selected: _selectedQuality == '3ra Calidad',
                               onSelected: (sel) {
-                                setModalState(() => _selectedQuality = '3ra Calidad');
+                                setModalState(
+                                  () => _selectedQuality = '3ra Calidad',
+                                );
                                 setState(() {});
                               },
                               theme: theme,
@@ -728,11 +814,16 @@ class _SearchScreenState extends State<SearchScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: theme.colorScheme.primary,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: Text(
                           'Aplicar Filtros (${_filteredProducts.length} productos)',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
                       ),
                     ),
@@ -759,17 +850,23 @@ class _SearchScreenState extends State<SearchScreen> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: selected ? Colors.white : (isDark ? Colors.grey[300] : Colors.black87),
+          color: selected
+              ? Colors.white
+              : (isDark ? Colors.grey[300] : Colors.black87),
         ),
       ),
       selected: selected,
       onSelected: onSelected,
       selectedColor: theme.colorScheme.primary,
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+      backgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF1F5F9),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: selected ? theme.colorScheme.primary : Colors.grey.withValues(alpha: 0.2),
+          color: selected
+              ? theme.colorScheme.primary
+              : Colors.grey.withValues(alpha: 0.2),
         ),
       ),
       showCheckmark: false,
@@ -780,11 +877,13 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
+
     final bgColor = isDark ? const Color(0xFF0B0E11) : const Color(0xFFf7faf5);
     final surfaceColor = isDark ? const Color(0xFF14181F) : Colors.white;
-    final searchBgColor = isDark ? const Color(0xFF14181F) : const Color(0xFFE5F1EB);
-    
+    final searchBgColor = isDark
+        ? const Color(0xFF14181F)
+        : const Color(0xFFE5F1EB);
+
     return Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
@@ -802,9 +901,17 @@ class _SearchScreenState extends State<SearchScreen> {
                       IconButton(
                         icon: Icon(
                           Icons.arrow_back,
-                          color: isDark ? const Color(0xFF10B981) : theme.colorScheme.primary,
+                          color: isDark
+                              ? const Color(0xFF10B981)
+                              : theme.colorScheme.primary,
                         ),
-                        onPressed: () => context.pop(),
+                        onPressed: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/home');
+                          }
+                        },
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                       ),
@@ -815,16 +922,23 @@ class _SearchScreenState extends State<SearchScreen> {
                             color: searchBgColor,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isDark ? const Color(0xFF262D38) : Colors.transparent,
+                              color: isDark
+                                  ? const Color(0xFF262D38)
+                                  : Colors.transparent,
                               width: 1,
                             ),
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 2,
+                          ),
                           child: Row(
                             children: [
                               Icon(
                                 Icons.search,
-                                color: isDark ? const Color(0xFF6B7280) : theme.colorScheme.primary,
+                                color: isDark
+                                    ? const Color(0xFF6B7280)
+                                    : theme.colorScheme.primary,
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
@@ -839,19 +953,25 @@ class _SearchScreenState extends State<SearchScreen> {
                                     hintText: 'Buscar productos agrícolas...',
                                     hintStyle: TextStyle(
                                       fontSize: 14,
-                                      color: isDark ? const Color(0xFF6B7280) : Colors.grey[600],
+                                      color: isDark
+                                          ? const Color(0xFF6B7280)
+                                          : Colors.grey[600],
                                     ),
                                   ),
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: isDark ? const Color(0xFFF3F4F6) : Colors.black87,
+                                    color: isDark
+                                        ? const Color(0xFFF3F4F6)
+                                        : Colors.black87,
                                   ),
                                 ),
                               ),
                               if (_searchController.text.isNotEmpty)
                                 IconButton(
                                   icon: const Icon(Icons.close, size: 20),
-                                  color: isDark ? const Color(0xFF10B981) : theme.colorScheme.primary,
+                                  color: isDark
+                                      ? const Color(0xFF10B981)
+                                      : theme.colorScheme.primary,
                                   onPressed: () {
                                     setState(() {
                                       _searchController.clear();
@@ -875,9 +995,14 @@ class _SearchScreenState extends State<SearchScreen> {
                           onTap: () => _showAdvancedFilterModal(context),
                           child: Container(
                             margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
-                              color: _activeFiltersCount > 0 ? theme.colorScheme.primary : surfaceColor,
+                              color: _activeFiltersCount > 0
+                                  ? theme.colorScheme.primary
+                                  : surfaceColor,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: _activeFiltersCount > 0
@@ -891,7 +1016,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                 Icon(
                                   Icons.tune,
                                   size: 14,
-                                  color: _activeFiltersCount > 0 ? Colors.white : theme.colorScheme.primary,
+                                  color: _activeFiltersCount > 0
+                                      ? Colors.white
+                                      : theme.colorScheme.primary,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -901,13 +1028,18 @@ class _SearchScreenState extends State<SearchScreen> {
                                     fontWeight: FontWeight.bold,
                                     color: _activeFiltersCount > 0
                                         ? Colors.white
-                                        : (isDark ? Colors.grey[300] : Colors.black87),
+                                        : (isDark
+                                              ? Colors.grey[300]
+                                              : Colors.black87),
                                   ),
                                 ),
                                 if (_activeFiltersCount > 0) ...[
                                   const SizedBox(width: 4),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1,
+                                    ),
                                     decoration: const BoxDecoration(
                                       color: Colors.white,
                                       shape: BoxShape.circle,
@@ -929,14 +1061,46 @@ class _SearchScreenState extends State<SearchScreen> {
                         // Quick filter chips
                         ...[
                           {'id': 'Todos', 'label': 'Todos', 'icon': null},
-                          {'id': 'Verificados', 'label': 'Verificados', 'icon': Icons.verified_rounded},
-                          {'id': 'Mejor Valorados', 'label': 'Calificación', 'icon': Icons.star_rounded},
-                          {'id': 'Cerca de Mi', 'label': 'Cerca de Mi', 'icon': Icons.near_me_rounded},
-                          {'id': 'Menor Precio', 'label': 'Menor Precio', 'icon': Icons.arrow_downward_rounded},
-                          {'id': 'Mayor Precio', 'label': 'Mayor Precio', 'icon': Icons.arrow_upward_rounded},
-                          {'id': '1ra Calidad', 'label': '1ra Calidad', 'icon': null},
-                          {'id': '2da Calidad', 'label': '2da Calidad', 'icon': null},
-                          {'id': '3ra Calidad', 'label': '3ra Calidad', 'icon': null},
+                          {
+                            'id': 'Verificados',
+                            'label': 'Verificados',
+                            'icon': Icons.verified_rounded,
+                          },
+                          {
+                            'id': 'Mejor Valorados',
+                            'label': 'Calificación',
+                            'icon': Icons.star_rounded,
+                          },
+                          {
+                            'id': 'Cerca de Mi',
+                            'label': 'Cerca de Mi',
+                            'icon': Icons.near_me_rounded,
+                          },
+                          {
+                            'id': 'Menor Precio',
+                            'label': 'Menor Precio',
+                            'icon': Icons.arrow_downward_rounded,
+                          },
+                          {
+                            'id': 'Mayor Precio',
+                            'label': 'Mayor Precio',
+                            'icon': Icons.arrow_upward_rounded,
+                          },
+                          {
+                            'id': '1ra Calidad',
+                            'label': '1ra Calidad',
+                            'icon': null,
+                          },
+                          {
+                            'id': '2da Calidad',
+                            'label': '2da Calidad',
+                            'icon': null,
+                          },
+                          {
+                            'id': '3ra Calidad',
+                            'label': '3ra Calidad',
+                            'icon': null,
+                          },
                         ].map((item) {
                           final filterId = item['id'] as String;
                           final label = item['label'] as String;
@@ -950,7 +1114,11 @@ class _SearchScreenState extends State<SearchScreen> {
                                   ? Icon(
                                       icon,
                                       size: 14,
-                                      color: isSelected ? Colors.white : (isDark ? Colors.grey[400] : Colors.grey[700]),
+                                      color: isSelected
+                                          ? Colors.white
+                                          : (isDark
+                                                ? Colors.grey[400]
+                                                : Colors.grey[700]),
                                     )
                                   : null,
                               label: Text(
@@ -959,7 +1127,11 @@ class _SearchScreenState extends State<SearchScreen> {
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 0.5,
-                                  color: isSelected ? Colors.white : (isDark ? Colors.grey[300] : Colors.black87),
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDark
+                                            ? Colors.grey[300]
+                                            : Colors.black87),
                                 ),
                               ),
                               selected: isSelected,
@@ -974,22 +1146,40 @@ class _SearchScreenState extends State<SearchScreen> {
                                     _selectedQuality = null;
                                   } else if (filterId == 'Verificados') {
                                     _onlyVerified = selected;
-                                    _activeFilter = selected ? 'Verificados' : 'Todos';
+                                    _activeFilter = selected
+                                        ? 'Verificados'
+                                        : 'Todos';
                                   } else if (filterId == 'Mejor Valorados') {
                                     _minRating = selected ? 4.8 : null;
-                                    _activeFilter = selected ? 'Mejor Valorados' : 'Todos';
+                                    _activeFilter = selected
+                                        ? 'Mejor Valorados'
+                                        : 'Todos';
                                   } else if (filterId == 'Cerca de Mi') {
                                     _maxDistance = selected ? 10.0 : null;
-                                    _activeFilter = selected ? 'Cerca de Mi' : 'Todos';
+                                    _activeFilter = selected
+                                        ? 'Cerca de Mi'
+                                        : 'Todos';
                                   } else if (filterId == 'Menor Precio') {
-                                    _priceSort = selected ? 'low_to_high' : 'default';
-                                    _activeFilter = selected ? 'Menor Precio' : 'Todos';
+                                    _priceSort = selected
+                                        ? 'low_to_high'
+                                        : 'default';
+                                    _activeFilter = selected
+                                        ? 'Menor Precio'
+                                        : 'Todos';
                                   } else if (filterId == 'Mayor Precio') {
-                                    _priceSort = selected ? 'high_to_low' : 'default';
-                                    _activeFilter = selected ? 'Mayor Precio' : 'Todos';
+                                    _priceSort = selected
+                                        ? 'high_to_low'
+                                        : 'default';
+                                    _activeFilter = selected
+                                        ? 'Mayor Precio'
+                                        : 'Todos';
                                   } else {
-                                    _selectedQuality = selected ? filterId : null;
-                                    _activeFilter = selected ? filterId : 'Todos';
+                                    _selectedQuality = selected
+                                        ? filterId
+                                        : null;
+                                    _activeFilter = selected
+                                        ? filterId
+                                        : 'Todos';
                                   }
                                 });
                               },
@@ -998,7 +1188,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(20),
                                 side: BorderSide(
-                                  color: isSelected ? theme.colorScheme.primary : Colors.grey.withValues(alpha: 0.2),
+                                  color: isSelected
+                                      ? theme.colorScheme.primary
+                                      : Colors.grey.withValues(alpha: 0.2),
                                 ),
                               ),
                               showCheckmark: false,
@@ -1011,7 +1203,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ],
               ),
             ),
-            
+
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 24),
@@ -1039,10 +1231,19 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Búsquedas recientes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey[600])),
+              Text(
+                'Búsquedas recientes',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                ),
+              ),
               TextButton(
                 onPressed: () {
-                  setState(() { _searchHistory.clear(); });
+                  setState(() {
+                    _searchHistory.clear();
+                  });
                 },
                 style: TextButton.styleFrom(
                   minimumSize: Size.zero,
@@ -1050,7 +1251,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text('Borrar', style: TextStyle(fontSize: 12)),
-              )
+              ),
             ],
           ),
         ),
@@ -1066,7 +1267,9 @@ class _SearchScreenState extends State<SearchScreen> {
                   label: Text(term, style: const TextStyle(fontSize: 12)),
                   backgroundColor: Colors.transparent,
                   side: BorderSide(color: Colors.grey.withValues(alpha: 0.3)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   onPressed: () {
                     _searchController.text = term;
                     _searchFocusNode.unfocus();
@@ -1082,7 +1285,11 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildCategoriesSection(ThemeData theme, Color surfaceColor, bool isDark) {
+  Widget _buildCategoriesSection(
+    ThemeData theme,
+    Color surfaceColor,
+    bool isDark,
+  ) {
     final categories = [
       {'name': 'Todos', 'icon': Icons.apps},
       {'name': 'Frutas y Verduras', 'icon': Icons.eco},
@@ -1114,7 +1321,7 @@ class _SearchScreenState extends State<SearchScreen> {
             itemBuilder: (context, index) {
               final cat = categories[index];
               final isSelected = _activeCategory == cat['name'];
-              
+
               return GestureDetector(
                 onTap: () {
                   setState(() {
@@ -1130,9 +1337,16 @@ class _SearchScreenState extends State<SearchScreen> {
                         width: 60,
                         height: 60,
                         decoration: BoxDecoration(
-                          color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.1) : surfaceColor,
+                          color: isSelected
+                              ? theme.colorScheme.primary.withValues(alpha: 0.1)
+                              : surfaceColor,
                           shape: BoxShape.circle,
-                          border: isSelected ? Border.all(color: theme.colorScheme.primary, width: 2) : null,
+                          border: isSelected
+                              ? Border.all(
+                                  color: theme.colorScheme.primary,
+                                  width: 2,
+                                )
+                              : null,
                           boxShadow: [
                             if (!isSelected)
                               BoxShadow(
@@ -1144,7 +1358,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         child: Icon(
                           cat['icon'] as IconData,
-                          color: isSelected ? theme.colorScheme.primary : Colors.grey[600],
+                          color: isSelected
+                              ? theme.colorScheme.primary
+                              : Colors.grey[600],
                           size: 28,
                         ),
                       ),
@@ -1155,10 +1371,12 @@ class _SearchScreenState extends State<SearchScreen> {
                         maxLines: 2,
                         style: TextStyle(
                           fontSize: 10,
-                          fontWeight: isSelected ? FontWeight.w900 : FontWeight.bold,
+                          fontWeight: isSelected
+                              ? FontWeight.w900
+                              : FontWeight.bold,
                           height: 1.1,
-                          color: isSelected 
-                              ? theme.colorScheme.primary 
+                          color: isSelected
+                              ? theme.colorScheme.primary
                               : (isDark ? Colors.grey[300] : Colors.grey[800]),
                         ),
                       ),
@@ -1173,7 +1391,11 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildProductsSection(ThemeData theme, Color surfaceColor, bool isDark) {
+  Widget _buildProductsSection(
+    ThemeData theme,
+    Color surfaceColor,
+    bool isDark,
+  ) {
     final products = _filteredProducts;
 
     return Column(
@@ -1234,7 +1456,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildProductImage(String? src) {
-    final imgSrc = (src != null && src.isNotEmpty) ? src : 'https://via.placeholder.com/400';
+    final imgSrc = (src != null && src.isNotEmpty)
+        ? src
+        : 'https://via.placeholder.com/400';
     if (imgSrc.startsWith('assets/')) {
       return Image.asset(
         imgSrc,
@@ -1243,7 +1467,13 @@ class _SearchScreenState extends State<SearchScreen> {
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => Container(
           color: Colors.grey[200],
-          child: const Center(child: Icon(Icons.image_not_supported, size: 20, color: Colors.grey)),
+          child: const Center(
+            child: Icon(
+              Icons.image_not_supported,
+              size: 20,
+              color: Colors.grey,
+            ),
+          ),
         ),
       );
     }
@@ -1254,13 +1484,22 @@ class _SearchScreenState extends State<SearchScreen> {
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) => Container(
         color: Colors.grey[200],
-        child: const Center(child: Icon(Icons.image_not_supported, size: 20, color: Colors.grey)),
+        child: const Center(
+          child: Icon(Icons.image_not_supported, size: 20, color: Colors.grey),
+        ),
       ),
     );
   }
 
-  Widget _buildSalesModeIndicator(Map<String, dynamic> p, ThemeData theme, bool isDark, String productTitle) {
-    final String salesMode = (p['salesMode'] ?? p['saleType'] ?? 'both').toString().toLowerCase();
+  Widget _buildSalesModeIndicator(
+    Map<String, dynamic> p,
+    ThemeData theme,
+    bool isDark,
+    String productTitle,
+  ) {
+    final String salesMode = (p['salesMode'] ?? p['saleType'] ?? 'both')
+        .toString()
+        .toLowerCase();
 
     if (salesMode == 'both' || salesMode == 'ambos') {
       final currentMode = _selectedProductModes[productTitle] ?? 'retail';
@@ -1290,10 +1529,15 @@ class _SearchScreenState extends State<SearchScreen> {
               behavior: HitTestBehavior.opaque,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1.5,
+                ),
                 decoration: BoxDecoration(
                   color: isRetail
-                      ? (isDark ? const Color(0x2410B981) : const Color(0xFF059669))
+                      ? (isDark
+                            ? const Color(0x2410B981)
+                            : const Color(0xFF059669))
                       : (isDark ? const Color(0xFF1C222B) : Colors.transparent),
                   borderRadius: BorderRadius.circular(4),
                   border: isDark
@@ -1328,10 +1572,15 @@ class _SearchScreenState extends State<SearchScreen> {
               behavior: HitTestBehavior.opaque,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1.5,
+                ),
                 decoration: BoxDecoration(
                   color: isWholesale
-                      ? (isDark ? const Color(0x2410B981) : const Color(0xFF0369A1))
+                      ? (isDark
+                            ? const Color(0x2410B981)
+                            : const Color(0xFF0369A1))
                       : (isDark ? const Color(0xFF1C222B) : Colors.transparent),
                   borderRadius: BorderRadius.circular(4),
                   border: isDark
@@ -1361,10 +1610,15 @@ class _SearchScreenState extends State<SearchScreen> {
       );
     }
 
-    final bool isWholesaleOnly = salesMode.contains('wholesale') || salesMode.contains('mayor');
+    final bool isWholesaleOnly =
+        salesMode.contains('wholesale') || salesMode.contains('mayor');
     final String label = isWholesaleOnly ? 'Al Por Mayor' : 'Al Detalle';
-    final IconData icon = isWholesaleOnly ? Icons.storefront_outlined : Icons.shopping_bag_outlined;
-    final Color badgeColor = isWholesaleOnly ? const Color(0xFF0284C7) : const Color(0xFF059669);
+    final IconData icon = isWholesaleOnly
+        ? Icons.storefront_outlined
+        : Icons.shopping_bag_outlined;
+    final Color badgeColor = isWholesaleOnly
+        ? const Color(0xFF0284C7)
+        : const Color(0xFF059669);
 
     return Container(
       height: 22,
@@ -1396,11 +1650,19 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildSearchProductCard(Map<String, dynamic> p, ThemeData theme, Color surfaceColor, bool isDark) {
+  Widget _buildSearchProductCard(
+    Map<String, dynamic> p,
+    ThemeData theme,
+    Color surfaceColor,
+    bool isDark,
+  ) {
     final String productTitle = (p['title'] ?? p['name'] ?? '').toString();
-    final String providerStr = (p['provider'] ?? p['supplier'] ?? 'Granja El Sol').toString();
-    final String locationStr = (p['location'] ?? 'Valle de Santiago, GTO').toString();
-    final String qualityStr = (p['quality'] ?? p['badge'] ?? '1ra Calidad').toString();
+    final String providerStr =
+        (p['provider'] ?? p['supplier'] ?? 'Granja El Sol').toString();
+    final String locationStr = (p['location'] ?? 'Valle de Santiago, GTO')
+        .toString();
+    final String qualityStr = (p['quality'] ?? p['badge'] ?? '1ra Calidad')
+        .toString();
     final String imgSrc = (p['image'] ?? p['img'] ?? '').toString();
 
     Color qualityColor = theme.colorScheme.primary;
@@ -1408,26 +1670,44 @@ class _SearchScreenState extends State<SearchScreen> {
     String displayQuality = qualityStr.toUpperCase();
     if (lowerQuality.contains('1ra') || lowerQuality.contains('primera')) {
       displayQuality = 'PRIMERA CALIDAD';
-    } else if (lowerQuality.contains('2da') || lowerQuality.contains('segunda')) {
+    } else if (lowerQuality.contains('2da') ||
+        lowerQuality.contains('segunda')) {
       displayQuality = 'SEGUNDA CALIDAD';
       qualityColor = const Color(0xFFE2725B); // Mamey
-    } else if (lowerQuality.contains('3ra') || lowerQuality.contains('tercera')) {
+    } else if (lowerQuality.contains('3ra') ||
+        lowerQuality.contains('tercera')) {
       displayQuality = 'TERCERA CALIDAD';
       qualityColor = Colors.red;
     }
 
-    final String salesMode = (p['salesMode'] ?? p['saleType'] ?? 'both').toString().toLowerCase();
-    final String defaultMode = (salesMode.contains('wholesale') || salesMode.contains('mayor')) ? 'wholesale' : 'retail';
-    final String currentMode = _selectedProductModes[productTitle] ?? defaultMode;
+    final String salesMode = (p['salesMode'] ?? p['saleType'] ?? 'both')
+        .toString()
+        .toLowerCase();
+    final String defaultMode =
+        (salesMode.contains('wholesale') || salesMode.contains('mayor'))
+        ? 'wholesale'
+        : 'retail';
+    final String currentMode =
+        _selectedProductModes[productTitle] ?? defaultMode;
     final bool isWholesale = currentMode == 'wholesale';
 
-    final List<String> availableUnits = List<String>.from(p['available_units'] ?? [p['unit'] ?? 'KG']);
+    final List<String> availableUnits = List<String>.from(
+      p['available_units'] ?? [p['unit'] ?? 'KG'],
+    );
     final selectedUnit = _selectedUnits[productTitle] ?? availableUnits.first;
 
     // Calculate display price based on mode
     double basePrice = isWholesale
-        ? (double.tryParse((p['wholesalePrice'] ?? p['price'] ?? '0').toString().replaceAll('\$', '')) ?? 0.0)
-        : (double.tryParse((p['price'] ?? '0').toString().replaceAll('\$', '')) ?? 0.0);
+        ? (double.tryParse(
+                (p['wholesalePrice'] ?? p['price'] ?? '0')
+                    .toString()
+                    .replaceAll('\$', ''),
+              ) ??
+              0.0)
+        : (double.tryParse(
+                (p['price'] ?? '0').toString().replaceAll('\$', ''),
+              ) ??
+              0.0);
     double displayPrice = basePrice;
     if (selectedUnit != p['unit']) {
       if (selectedUnit == 'LB' && p['unit'] == 'KG') {
@@ -1525,17 +1805,32 @@ class _SearchScreenState extends State<SearchScreen> {
                               SnackBar(
                                 content: Row(
                                   children: [
-                                    Icon(isFav ? Icons.heart_broken : Icons.favorite, color: Colors.white, size: 18),
+                                    Icon(
+                                      isFav
+                                          ? Icons.heart_broken
+                                          : Icons.favorite,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
                                     const SizedBox(width: 10),
                                     Text(
-                                      isFav ? 'Eliminado de favoritos' : 'Agregado a favoritos',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      isFav
+                                          ? 'Eliminado de favoritos'
+                                          : 'Agregado a favoritos',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ],
                                 ),
-                                backgroundColor: isFav ? Colors.red.shade400 : const Color(0xFF016142),
+                                backgroundColor: isFav
+                                    ? Colors.red.shade400
+                                    : const Color(0xFF016142),
                                 behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                                 duration: const Duration(seconds: 2),
                               ),
                             );
@@ -1551,7 +1846,10 @@ class _SearchScreenState extends State<SearchScreen> {
             // Right Info Section
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 8,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1572,7 +1870,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                     style: TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.bold,
-                                      color: isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1E293B),
+                                      color: isDark
+                                          ? const Color(0xFFF3F4F6)
+                                          : const Color(0xFF1E293B),
                                       height: 1.15,
                                     ),
                                     maxLines: 1,
@@ -1591,20 +1891,28 @@ class _SearchScreenState extends State<SearchScreen> {
                                             fontFamily: 'Manrope',
                                             fontSize: 8.5,
                                             fontWeight: FontWeight.w500,
-                                            color: isDark ? const Color(0xFF6B7280) : const Color(0xFF94A3B8),
+                                            color: isDark
+                                                ? const Color(0xFF6B7280)
+                                                : const Color(0xFF94A3B8),
                                             letterSpacing: 0.2,
                                           ),
                                         ),
                                         if (p['rating'] != null) ...[
                                           const SizedBox(width: 6),
-                                          const Icon(Icons.star, size: 10, color: Colors.orange),
+                                          const Icon(
+                                            Icons.star,
+                                            size: 10,
+                                            color: Colors.orange,
+                                          ),
                                           const SizedBox(width: 2),
                                           Text(
                                             '${p['rating']}',
                                             style: TextStyle(
                                               fontSize: 8.5,
                                               fontWeight: FontWeight.bold,
-                                              color: isDark ? Colors.grey[300] : const Color(0xFF475569),
+                                              color: isDark
+                                                  ? Colors.grey[300]
+                                                  : const Color(0xFF475569),
                                             ),
                                           ),
                                         ],
@@ -1620,7 +1928,12 @@ class _SearchScreenState extends State<SearchScreen> {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,
-                                child: _buildSalesModeIndicator(p, theme, isDark, productTitle),
+                                child: _buildSalesModeIndicator(
+                                  p,
+                                  theme,
+                                  isDark,
+                                  productTitle,
+                                ),
                               ),
                             ),
                           ],
@@ -1634,7 +1947,8 @@ class _SearchScreenState extends State<SearchScreen> {
                               context: context,
                               isScrollControlled: true,
                               backgroundColor: Colors.transparent,
-                              builder: (context) => QualityInfoBottomSheet(quality: qualityStr),
+                              builder: (context) =>
+                                  QualityInfoBottomSheet(quality: qualityStr),
                             );
                           },
                           behavior: HitTestBehavior.opaque,
@@ -1657,8 +1971,24 @@ class _SearchScreenState extends State<SearchScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('CALIDAD', style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 0.4)),
-                                  Text(displayQuality, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: qualityColor, height: 1.1)),
+                                  const Text(
+                                    'CALIDAD',
+                                    style: TextStyle(
+                                      fontSize: 7.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.grey,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                  Text(
+                                    displayQuality,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w900,
+                                      color: qualityColor,
+                                      height: 1.1,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -1673,14 +2003,15 @@ class _SearchScreenState extends State<SearchScreen> {
                               context: context,
                               isScrollControlled: true,
                               backgroundColor: Colors.transparent,
-                              builder: (context) => SupplierQuickViewBottomSheet(
-                                supplierData: {
-                                  'name': providerStr,
-                                  'supplier': providerStr,
-                                  'location': locationStr,
-                                  'isVerified': p['verified'] == true,
-                                },
-                              ),
+                              builder: (context) =>
+                                  SupplierQuickViewBottomSheet(
+                                    supplierData: {
+                                      'name': providerStr,
+                                      'supplier': providerStr,
+                                      'location': locationStr,
+                                      'isVerified': p['verified'] == true,
+                                    },
+                                  ),
                             );
                           },
                           behavior: HitTestBehavior.opaque,
@@ -1690,17 +2021,31 @@ class _SearchScreenState extends State<SearchScreen> {
                                 width: 22,
                                 height: 22,
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: 0.15,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(Icons.local_florist, color: theme.colorScheme.primary, size: 13),
+                                child: Icon(
+                                  Icons.local_florist,
+                                  color: theme.colorScheme.primary,
+                                  size: 13,
+                                ),
                               ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('PROVEEDOR', style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 0.4)),
+                                    const Text(
+                                      'PROVEEDOR',
+                                      style: TextStyle(
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.grey,
+                                        letterSpacing: 0.4,
+                                      ),
+                                    ),
                                     Row(
                                       children: [
                                         Flexible(
@@ -1709,7 +2054,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                             style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.bold,
-                                              color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF1E293B),
                                               height: 1.1,
                                             ),
                                             overflow: TextOverflow.ellipsis,
@@ -1740,7 +2087,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               width: 22,
                               height: 22,
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.grey[800] : const Color(0xFFF1F5F9),
+                                color: isDark
+                                    ? Colors.grey[800]
+                                    : const Color(0xFFF1F5F9),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
@@ -1771,7 +2120,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                           style: TextStyle(
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w500,
-                                            color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF64748B),
+                                            color: isDark
+                                                ? const Color(0xFF9CA3AF)
+                                                : const Color(0xFF64748B),
                                             height: 1.1,
                                           ),
                                           overflow: TextOverflow.ellipsis,
@@ -1783,7 +2134,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                         style: TextStyle(
                                           fontSize: 9.0,
                                           fontWeight: FontWeight.bold,
-                                          color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF059669),
+                                          color: isDark
+                                              ? const Color(0xFF6EE7B7)
+                                              : const Color(0xFF059669),
                                           height: 1.1,
                                         ),
                                       ),
@@ -1811,7 +2164,8 @@ class _SearchScreenState extends State<SearchScreen> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
                                     textBaseline: TextBaseline.alphabetic,
                                     children: [
                                       Text(
@@ -1819,7 +2173,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                         style: TextStyle(
                                           fontSize: 16.5,
                                           fontWeight: FontWeight.w900,
-                                          color: isDark ? const Color(0xFFF3F4F6) : theme.colorScheme.primary,
+                                          color: isDark
+                                              ? const Color(0xFFF3F4F6)
+                                              : theme.colorScheme.primary,
                                         ),
                                       ),
                                       Text(
@@ -1827,7 +2183,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                         style: TextStyle(
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.bold,
-                                          color: isDark ? const Color(0xFF6B7280) : Colors.grey[500],
+                                          color: isDark
+                                              ? const Color(0xFF6B7280)
+                                              : Colors.grey[500],
                                         ),
                                       ),
                                     ],
@@ -1843,14 +2201,18 @@ class _SearchScreenState extends State<SearchScreen> {
                                   child: PopupMenuButton<String>(
                                     initialValue: selectedUnit,
                                     padding: EdgeInsets.zero,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                     elevation: 4,
                                     onSelected: (String newValue) {
                                       setState(() {
                                         _selectedUnits[productTitle] = newValue;
                                       });
                                     },
-                                    itemBuilder: (context) => availableUnits.map((u) {
+                                    itemBuilder: (context) => availableUnits.map((
+                                      u,
+                                    ) {
                                       final isCurrent = u == selectedUnit;
                                       return PopupMenuItem(
                                         value: u,
@@ -1858,10 +2220,19 @@ class _SearchScreenState extends State<SearchScreen> {
                                         child: Row(
                                           children: [
                                             Icon(
-                                              isCurrent ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                                              isCurrent
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons
+                                                        .radio_button_unchecked,
                                               size: 14,
                                               color: isCurrent
-                                                  ? (isDark ? const Color(0xFF34D399) : theme.colorScheme.primary)
+                                                  ? (isDark
+                                                        ? const Color(
+                                                            0xFF34D399,
+                                                          )
+                                                        : theme
+                                                              .colorScheme
+                                                              .primary)
                                                   : Colors.grey[400],
                                             ),
                                             const SizedBox(width: 8),
@@ -1870,10 +2241,22 @@ class _SearchScreenState extends State<SearchScreen> {
                                               style: TextStyle(
                                                 fontFamily: 'Manrope',
                                                 fontSize: 12,
-                                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                                                fontWeight: isCurrent
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
                                                 color: isCurrent
-                                                    ? (isDark ? const Color(0xFF34D399) : theme.colorScheme.primary)
-                                                    : (isDark ? const Color(0xFFF3F4F6) : Colors.black87),
+                                                    ? (isDark
+                                                          ? const Color(
+                                                              0xFF34D399,
+                                                            )
+                                                          : theme
+                                                                .colorScheme
+                                                                .primary)
+                                                    : (isDark
+                                                          ? const Color(
+                                                              0xFFF3F4F6,
+                                                            )
+                                                          : Colors.black87),
                                               ),
                                             ),
                                           ],
@@ -1881,16 +2264,21 @@ class _SearchScreenState extends State<SearchScreen> {
                                       );
                                     }).toList(),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3.5,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: isDark
                                             ? const Color(0xFF1C222B)
-                                            : theme.colorScheme.primary.withValues(alpha: 0.08),
+                                            : theme.colorScheme.primary
+                                                  .withValues(alpha: 0.08),
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
                                           color: isDark
                                               ? const Color(0xFF2E3744)
-                                              : theme.colorScheme.primary.withValues(alpha: 0.22),
+                                              : theme.colorScheme.primary
+                                                    .withValues(alpha: 0.22),
                                           width: 0.8,
                                         ),
                                       ),
@@ -1903,14 +2291,18 @@ class _SearchScreenState extends State<SearchScreen> {
                                               fontFamily: 'Manrope',
                                               fontSize: 9,
                                               fontWeight: FontWeight.w700,
-                                              color: isDark ? const Color(0xFFD1D5DB) : const Color(0xFF0F172A),
+                                              color: isDark
+                                                  ? const Color(0xFFD1D5DB)
+                                                  : const Color(0xFF0F172A),
                                             ),
                                           ),
                                           const SizedBox(width: 2),
                                           Icon(
                                             Icons.keyboard_arrow_down_rounded,
                                             size: 13,
-                                            color: isDark ? const Color(0xFF34D399) : theme.colorScheme.primary,
+                                            color: isDark
+                                                ? const Color(0xFF34D399)
+                                                : theme.colorScheme.primary,
                                           ),
                                         ],
                                       ),
@@ -1922,64 +2314,56 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        // Cart icon button on the right lateral
-                        GestureDetector(
-                          onTap: () {
-                            final cartItem = {
-                              'name': productTitle,
-                              'supplier': providerStr,
-                              'price': '\$${displayPrice.toStringAsFixed(2)}',
-                              'unit': selectedUnit,
-                              'available_units': availableUnits,
-                              'quality': qualityStr,
-                              'isWholesale': isWholesale,
-                              'saleType': isWholesale ? 'Por Mayor' : 'Al Detalle',
-                              'image': imgSrc,
-                            };
-                            addToCart(cartItem);
-                            ScaffoldMessenger.of(context).clearSnackBars();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Row(
-                                  children: [
-                                    const Icon(Icons.shopping_cart, color: Colors.white, size: 18),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Añadido al carrito ($productTitle)',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
+                        // Immediate negotiation icon button on the right lateral
+                        Tooltip(
+                          message: 'Negociar',
+                          child: GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              SoundService.playButtonClick();
+                              final negotiationPayload =
+                                  buildNegotiationChatPayload(
+                                    {
+                                      ...p,
+                                      'name': productTitle,
+                                      'supplier': providerStr,
+                                      'price':
+                                          '\$${displayPrice.toStringAsFixed(2)}',
+                                      'unit': selectedUnit,
+                                      'available_units': availableUnits,
+                                      'quality': qualityStr,
+                                      'isWholesale': isWholesale,
+                                      'saleType': isWholesale
+                                          ? 'Por Mayor'
+                                          : 'Al Detalle',
+                                      'image': imgSrc,
+                                      'sku': p['sku'] ?? _getProductSku(p),
+                                    },
+                                    unit: selectedUnit,
+                                    unitPrice: displayPrice,
+                                    isWholesale: isWholesale,
+                                  );
+                              context.push(
+                                '/chat-detail',
+                                extra: negotiationPayload,
+                              );
+                            },
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF43946C),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFF43946C),
+                                  width: 0.9,
                                 ),
-                                backgroundColor: const Color(0xFF016142),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                duration: const Duration(seconds: 2),
                               ),
-                            );
-                          },
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF1C222B)
-                                  : theme.colorScheme.primary.withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isDark
-                                    ? const Color(0xFF262D38)
-                                    : theme.colorScheme.primary.withValues(alpha: 0.35),
-                                width: 0.9,
+                              child: const Icon(
+                                Icons.handshake_outlined,
+                                color: Colors.white,
+                                size: 15,
                               ),
-                            ),
-                            child: Icon(
-                              Icons.shopping_cart_outlined,
-                              color: isDark ? const Color(0xFF34D399) : theme.colorScheme.primary,
-                              size: 15,
                             ),
                           ),
                         ),

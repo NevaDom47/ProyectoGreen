@@ -493,7 +493,7 @@ class NotificationService with WidgetsBindingObserver {
         actions: [
           const NotificationAction(
             label: 'Ver alertas',
-            type: NotificationActionType.viewCart,
+            type: NotificationActionType.viewAlerts,
             isPrimary: false,
           ),
         ],
@@ -612,8 +612,8 @@ class NotificationService with WidgetsBindingObserver {
           return '/market-analysis';
         case NotificationActionType.viewVendor:
           return '/providers';
-        case NotificationActionType.viewCart:
-          return '/cart';
+        case NotificationActionType.viewAlerts:
+          return '/alerts';
         case NotificationActionType.viewProduct:
           if (item.category == NotificationCategory.ofertas) {
             return '/flash-offers';

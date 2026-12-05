@@ -270,7 +270,7 @@ class NotificationEmulatorCatalog {
       actions: [
         NotificationAction(
           label: 'Revisar',
-          type: NotificationActionType.viewCart,
+          type: NotificationActionType.viewAlerts,
           isPrimary: false,
         ),
       ],

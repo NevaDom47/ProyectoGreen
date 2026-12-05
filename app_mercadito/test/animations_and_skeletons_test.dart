@@ -122,7 +122,6 @@ void main() {
 
     testWidgets('verifies individual specialized skeletons build cleanly', (tester) async {
       final skeletons = [
-        const SkeletonCartView(),
         const SkeletonNotificationsView(),
         const SkeletonMarketView(),
         const SkeletonTasksView(),

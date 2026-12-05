@@ -181,11 +181,17 @@ class SupplierQuickViewBottomSheet extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildStatColumn('4.9', 'Rating', Icons.star, Colors.amber, textColor),
+                      _buildStatColumn('4.9', 'Valoración', Icons.star, Colors.amber, textColor),
                       _buildDivider(),
-                      _buildStatColumn('Texcoco, MX', 'Location', Icons.location_on, subTextColor, textColor),
+                      _buildStatColumn('Texcoco, MX', 'Ubicación', Icons.location_on, subTextColor, textColor),
                       _buildDivider(),
-                      _buildStatColumn('1.2k', 'Followers', null, null, textColor),
+                      _buildStatColumn(
+                        supplierData['negotiations']?.toString() ?? '342',
+                        'Negociaciones',
+                        null,
+                        null,
+                        textColor,
+                      ),
                     ],
                   ),
                 ),
@@ -195,7 +201,7 @@ class SupplierQuickViewBottomSheet extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 32),
                   child: Text(
-                    'Specialist in premium white corn and organic vegetables. 5 years of experience delivering fresh harvest to your table.',
+                    'Especialista en maíz blanco de primera calidad y vegetales orgánicos. 5 años de experiencia llevando cosechas frescas a tu mesa.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 14,

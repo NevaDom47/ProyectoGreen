@@ -1,3 +1,4 @@
+import '../models/market_price_model.dart';
 import '../models/standard_catalog_product.dart';
 
 class StandardProductCatalogService {
@@ -6,7 +7,7 @@ class StandardProductCatalogService {
 
   /// Catálogo oficial de productos agrícolas estandarizados de Mercadito.
   /// Contiene referencias de precios promedios del mercado para comparación en tiempo real.
-  final List<StandardCatalogProduct> _catalog = const [
+  static const List<StandardCatalogProduct> _seedCatalog = [
     StandardCatalogProduct(
       id: 'cat_tomate_saladette',
       name: 'Tomate Saladette',
@@ -326,6 +327,47 @@ class StandardProductCatalogService {
       description: 'Leche de vaca grado A 100% natural sin aditivos.',
     ),
   ];
+
+  final List<StandardCatalogProduct> _catalog = List<StandardCatalogProduct>.from(_seedCatalog);
+
+  /// Sincroniza los precios de referencia del catálogo con las cotizaciones oficiales
+  /// del Ministerio de Agricultura sin alterar las unidades/estructura del catálogo base.
+  int applyOfficialMarketPrices(List<MarketPriceVariant> variants) {
+    int updatedCount = 0;
+    for (int i = 0; i < _catalog.length; i++) {
+      final prod = _catalog[i];
+      final normName = _normalize(prod.name);
+      final normAliases = prod.aliases.map(_normalize).toList();
+
+      MarketPriceVariant? bestMatch;
+      for (final v in variants) {
+        final vNorm = _normalize(v.name);
+        final groupNorm = _normalize(v.parentGroup);
+        if (vNorm.contains(normName) ||
+            normName.contains(groupNorm) ||
+            normAliases.any((a) => a.length >= 4 && vNorm.contains(a))) {
+          bestMatch = v;
+          break;
+        }
+      }
+
+      if (bestMatch != null) {
+        final newRetail =
+            bestMatch.effectiveRetailAvg ?? prod.referenceRetailPrice;
+        final newWholesale =
+            bestMatch.effectiveWholesaleAvg ?? prod.referenceWholesalePrice;
+        if (newRetail != prod.referenceRetailPrice ||
+            newWholesale != prod.referenceWholesalePrice) {
+          _catalog[i] = prod.copyWith(
+            referenceRetailPrice: newRetail,
+            referenceWholesalePrice: newWholesale,
+          );
+          updatedCount++;
+        }
+      }
+    }
+    return updatedCount;
+  }
 
   /// Devuelve todo el catálogo de productos disponibles
   List<StandardCatalogProduct> get allProducts => List.unmodifiable(_catalog);

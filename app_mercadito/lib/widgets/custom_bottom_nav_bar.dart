@@ -21,7 +21,7 @@ class CustomBottomNavBar extends StatefulWidget {
 
   // GlobalKeys para focalizar los 5 items de la barra en el tutorial interactivo
   static final GlobalKey navHomeKey = GlobalKey();
-  static final GlobalKey navCartKey = GlobalKey();
+  static final GlobalKey navMapKey = GlobalKey();
   static final GlobalKey navMarketKey = GlobalKey();
   static final GlobalKey navProvidersKey = GlobalKey();
   static final GlobalKey navChatsKey = GlobalKey();
@@ -31,7 +31,7 @@ class CustomBottomNavBar extends StatefulWidget {
     TutorialService().showNavTutorial(
       context,
       homeKey: navHomeKey,
-      cartKey: navCartKey,
+      mapKey: navMapKey,
       marketKey: navMarketKey,
       providersKey: navProvidersKey,
       chatsKey: navChatsKey,
@@ -64,10 +64,10 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
       route: '/home',
     ),
     _NavItemData(
-      icon: Icons.shopping_cart_outlined,
-      activeIcon: Icons.shopping_cart_rounded,
-      label: 'Carrito',
-      route: '/cart',
+      icon: Icons.map_outlined,
+      activeIcon: Icons.map_rounded,
+      label: 'Mapa',
+      route: '/providers-map',
     ),
     _NavItemData(
       icon: Icons.storefront_outlined,
@@ -92,7 +92,8 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
   @override
   void initState() {
     super.initState();
-    _targetIndex = (widget.currentIndex >= 0 && widget.currentIndex < _items.length)
+    _targetIndex =
+        (widget.currentIndex >= 0 && widget.currentIndex < _items.length)
         ? widget.currentIndex
         : 0;
     _currentPosition = _targetIndex.toDouble();
@@ -102,11 +103,10 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
       duration: const Duration(milliseconds: 360),
     );
 
-    _animation = Tween<double>(begin: _currentPosition, end: _currentPosition)
-        .animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    _animation = Tween<double>(
+      begin: _currentPosition,
+      end: _currentPosition,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _chatAlertController = AnimationController(
       vsync: this,
@@ -120,21 +120,28 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
       reverseCurve: Curves.easeIn,
     );
 
-    _chatPulseAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.25)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 50,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.25, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
-        weight: 50,
-      ),
-    ]).animate(CurvedAnimation(
-      parent: _chatAlertController,
-      curve: const Interval(0.2, 0.7),
-    ));
+    _chatPulseAnimation =
+        TweenSequence<double>([
+          TweenSequenceItem(
+            tween: Tween<double>(
+              begin: 1.0,
+              end: 1.25,
+            ).chain(CurveTween(curve: Curves.easeOut)),
+            weight: 50,
+          ),
+          TweenSequenceItem(
+            tween: Tween<double>(
+              begin: 1.25,
+              end: 1.0,
+            ).chain(CurveTween(curve: Curves.easeIn)),
+            weight: 50,
+          ),
+        ]).animate(
+          CurvedAnimation(
+            parent: _chatAlertController,
+            curve: const Interval(0.2, 0.7),
+          ),
+        );
 
     if (widget.currentIndex == 0) {
       _playChatAlertAnimation();
@@ -164,7 +171,7 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
       case 0:
         return CustomBottomNavBar.navHomeKey;
       case 1:
-        return CustomBottomNavBar.navCartKey;
+        return CustomBottomNavBar.navMapKey;
       case 2:
         return CustomBottomNavBar.navMarketKey;
       case 3:
@@ -198,7 +205,8 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
   void didUpdateWidget(covariant CustomBottomNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.currentIndex != oldWidget.currentIndex) {
-      final newIndex = (widget.currentIndex >= 0 && widget.currentIndex < _items.length)
+      final newIndex =
+          (widget.currentIndex >= 0 && widget.currentIndex < _items.length)
           ? widget.currentIndex
           : _targetIndex;
 
@@ -220,10 +228,7 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
     _animation = Tween<double>(
       begin: _currentPosition,
       end: newIndex.toDouble(),
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _controller.forward(from: 0.0).then((_) {
       _currentPosition = newIndex.toDouble();
@@ -256,10 +261,18 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
 
     final barColor = isDark ? const Color(0xFF1C222B) : Colors.white;
     final bubbleColor = isDark ? const Color(0xFF14181F) : Colors.white;
-    final activeColor = isDark ? const Color(0xFF34D399) : const Color(0xFF00462F);
-    final inactiveColor = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF64748B);
-    final shadowColor = isDark ? Colors.black.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.09);
-    final bubbleBorder = isDark ? const Color(0xFF262D38) : const Color(0xFFE2E8F0);
+    final activeColor = isDark
+        ? const Color(0xFF34D399)
+        : const Color(0xFF00462F);
+    final inactiveColor = isDark
+        ? const Color(0xFF9CA3AF)
+        : const Color(0xFF64748B);
+    final shadowColor = isDark
+        ? Colors.black.withValues(alpha: 0.25)
+        : Colors.black.withValues(alpha: 0.09);
+    final bubbleBorder = isDark
+        ? const Color(0xFF262D38)
+        : const Color(0xFFE2E8F0);
     final navBorderColor = isDark ? const Color(0xFF262D38) : null;
 
     const double barHeight = 64.0;
@@ -267,7 +280,8 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
     const double notchDepth = 34.0;
     const double notchWidth = 46.0;
 
-    final isSelectionVisible = widget.currentIndex >= 0 && widget.currentIndex < _items.length;
+    final isSelectionVisible =
+        widget.currentIndex >= 0 && widget.currentIndex < _items.length;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final totalHeight = barHeight + bottomPadding;
 
@@ -310,150 +324,187 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
                       top: 0,
                       height: barHeight,
                       child: Row(
-                          children: List.generate(_items.length, (index) {
-                            final item = _items[index];
-                            final distance = (animPos - index).abs();
-                            // Inactive icon fades out as the bubble arrives over it
-                            final iconOpacity = isSelectionVisible ? (distance / 0.5).clamp(0.0, 1.0) : 1.0;
-                            final isActive = isSelectionVisible && index == _targetIndex;
-                            final badge = (index == 4) ? widget.chatBadgeCount : 0;
+                        children: List.generate(_items.length, (index) {
+                          final item = _items[index];
+                          final distance = (animPos - index).abs();
+                          // Inactive icon fades out as the bubble arrives over it
+                          final iconOpacity = isSelectionVisible
+                              ? (distance / 0.5).clamp(0.0, 1.0)
+                              : 1.0;
+                          final isActive =
+                              isSelectionVisible && index == _targetIndex;
+                          final badge = (index == 4)
+                              ? widget.chatBadgeCount
+                              : 0;
 
-                            return Expanded(
-                              child: GestureDetector(
-                                key: _getNavKey(index),
-                                onTap: () => _onItemTapped(index),
-                                behavior: HitTestBehavior.opaque,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    // Inactive Icon (Positioned in normal row)
-                                    Positioned(
-                                      top: 10,
-                                      child: Opacity(
-                                        opacity: iconOpacity,
-                                        child: Stack(
-                                          clipBehavior: Clip.none,
-                                          alignment: Alignment.center,
-                                          children: [
-                                            Icon(
-                                              item.icon,
-                                              size: 24,
-                                              color: inactiveColor,
-                                            ),
-                                            if (badge > 0)
-                                              Positioned(
-                                                right: -8,
-                                                top: -4,
-                                                child: (index == 4 && widget.currentIndex == 0)
-                                                    ? AnimatedBuilder(
-                                                        animation: _chatPulseAnimation,
-                                                        builder: (context, child) => Transform.scale(
-                                                          scale: _chatPulseAnimation.value,
-                                                          child: _buildBadge(badge, isDark),
-                                                        ),
-                                                      )
-                                                    : _buildBadge(badge, isDark),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-
-                                    // Label (Aligned along bottom of bar)
-                                    Positioned(
-                                      bottom: 8,
-                                      child: AnimatedDefaultTextStyle(
-                                        duration: const Duration(milliseconds: 200),
-                                        style: TextStyle(
-                                          fontFamily: 'Manrope',
-                                          fontSize: isActive ? 10.5 : 9.5,
-                                          fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                                          color: isActive ? activeColor : inactiveColor,
-                                          letterSpacing: -0.2,
-                                        ),
-                                        child: Text(item.label),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-
-                      // 3. Floating Elevated Circular Bubble
-                      if (isSelectionVisible)
-                        Positioned(
-                          left: activeX - (bubbleDiameter / 2),
-                          top: -(bubbleDiameter / 2) + 2, // Protrudes cleanly above the bar
-                          child: GestureDetector(
-                            onTap: () => _onItemTapped(_targetIndex),
-                            child: Container(
-                              width: bubbleDiameter,
-                              height: bubbleDiameter,
-                              decoration: BoxDecoration(
-                                color: bubbleColor,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: bubbleBorder,
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: activeColor.withValues(alpha: isDark ? 0.25 : 0.20),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                  BoxShadow(
-                                    color: shadowColor,
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
+                          return Expanded(
+                            child: GestureDetector(
+                              key: _getNavKey(index),
+                              onTap: () => _onItemTapped(index),
+                              behavior: HitTestBehavior.opaque,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
-                                  AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 220),
-                                    transitionBuilder: (child, anim) => ScaleTransition(
-                                      scale: anim,
-                                      child: FadeTransition(opacity: anim, child: child),
-                                    ),
-                                    child: Icon(
-                                      _items[_targetIndex].activeIcon,
-                                      key: ValueKey('active_icon_$_targetIndex'),
-                                      color: activeColor,
-                                      size: 26,
+                                  // Inactive Icon (Positioned in normal row)
+                                  Positioned(
+                                    top: 10,
+                                    child: Opacity(
+                                      opacity: iconOpacity,
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        alignment: Alignment.center,
+                                        children: [
+                                          Icon(
+                                            item.icon,
+                                            size: 24,
+                                            color: inactiveColor,
+                                          ),
+                                          if (badge > 0)
+                                            Positioned(
+                                              right: -8,
+                                              top: -4,
+                                              child:
+                                                  (index == 4 &&
+                                                      widget.currentIndex == 0)
+                                                  ? AnimatedBuilder(
+                                                      animation:
+                                                          _chatPulseAnimation,
+                                                      builder:
+                                                          (
+                                                            context,
+                                                            child,
+                                                          ) => Transform.scale(
+                                                            scale:
+                                                                _chatPulseAnimation
+                                                                    .value,
+                                                            child: _buildBadge(
+                                                              badge,
+                                                              isDark,
+                                                            ),
+                                                          ),
+                                                    )
+                                                  : _buildBadge(badge, isDark),
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                  if (_targetIndex == 4 && widget.chatBadgeCount > 0)
-                                    Positioned(
-                                      right: 4,
-                                      top: 4,
-                                      child: _buildBadge(widget.chatBadgeCount, isDark),
+
+                                  // Label (Aligned along bottom of bar)
+                                  Positioned(
+                                    bottom: 8,
+                                    child: AnimatedDefaultTextStyle(
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
+                                      style: TextStyle(
+                                        fontFamily: 'Manrope',
+                                        fontSize: isActive ? 10.5 : 9.5,
+                                        fontWeight: isActive
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isActive
+                                            ? activeColor
+                                            : inactiveColor,
+                                        letterSpacing: -0.2,
+                                      ),
+                                      child: Text(item.label),
                                     ),
+                                  ),
                                 ],
                               ),
                             ),
+                          );
+                        }),
+                      ),
+                    ),
+
+                    // 3. Floating Elevated Circular Bubble
+                    if (isSelectionVisible)
+                      Positioned(
+                        left: activeX - (bubbleDiameter / 2),
+                        top:
+                            -(bubbleDiameter / 2) +
+                            2, // Protrudes cleanly above the bar
+                        child: GestureDetector(
+                          onTap: () => _onItemTapped(_targetIndex),
+                          child: Container(
+                            width: bubbleDiameter,
+                            height: bubbleDiameter,
+                            decoration: BoxDecoration(
+                              color: bubbleColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: bubbleBorder,
+                                width: 1.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: activeColor.withValues(
+                                    alpha: isDark ? 0.25 : 0.20,
+                                  ),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                                BoxShadow(
+                                  color: shadowColor,
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  transitionBuilder: (child, anim) =>
+                                      ScaleTransition(
+                                        scale: anim,
+                                        child: FadeTransition(
+                                          opacity: anim,
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: Icon(
+                                    _items[_targetIndex].activeIcon,
+                                    key: ValueKey('active_icon_$_targetIndex'),
+                                    color: activeColor,
+                                    size: 26,
+                                  ),
+                                ),
+                                if (_targetIndex == 4 &&
+                                    widget.chatBadgeCount > 0)
+                                  Positioned(
+                                    right: 4,
+                                    top: 4,
+                                    child: _buildBadge(
+                                      widget.chatBadgeCount,
+                                      isDark,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
+                      ),
 
-                      // 4. Tooltip flotante animado de chats (diferenciando en curso vs nuevos)
-                      _buildChatBreakdownTooltip(isDark),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      );
+                    // 4. Tooltip flotante animado de chats (diferenciando en curso vs nuevos)
+                    _buildChatBreakdownTooltip(isDark),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   Widget _buildChatBreakdownTooltip(bool isDark) {
-    final alertColor = isDark ? const Color(0xFFEF4444) : const Color(0xFFBD4437);
+    final alertColor = isDark
+        ? const Color(0xFFEF4444)
+        : const Color(0xFFBD4437);
     return AnimatedBuilder(
       animation: _chatAlertAnimation,
       builder: (context, child) {
@@ -482,7 +533,10 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: alertColor,
                         borderRadius: BorderRadius.circular(16),
@@ -572,22 +626,17 @@ class _CustomBottomNavBarState extends State<CustomBottomNavBar>
   }
 
   Widget _buildBadge(int count, bool isDark) {
-    final badgeColor = isDark ? const Color(0xFFEF4444) : const Color(0xFFBD4437);
+    final badgeColor = isDark
+        ? const Color(0xFFEF4444)
+        : const Color(0xFFBD4437);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
         color: badgeColor,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color: badgeColor,
-          width: 1.5,
-        ),
+        border: Border.all(color: badgeColor, width: 1.5),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
+          BoxShadow(color: Colors.black26, blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
       child: Text(
@@ -677,26 +726,38 @@ class _CurvedNavBarPainter extends CustomPainter {
 
       // Left cubic curve into notch trough
       path.cubicTo(
-        activeX - (notchWidth * 0.60), 0,
-        activeX - (notchWidth * 0.44), notchDepth,
-        activeX, notchDepth,
+        activeX - (notchWidth * 0.57),
+        0,
+        activeX - (notchWidth * 0.50),
+        notchDepth,
+        activeX,
+        notchDepth,
       );
       topBorderPath.cubicTo(
-        activeX - (notchWidth * 0.60), 0,
-        activeX - (notchWidth * 0.44), notchDepth,
-        activeX, notchDepth,
+        activeX - (notchWidth * 0.57),
+        0,
+        activeX - (notchWidth * 0.50),
+        notchDepth,
+        activeX,
+        notchDepth,
       );
 
       // Right cubic curve out of notch trough
       path.cubicTo(
-        activeX + (notchWidth * 0.44), notchDepth,
-        activeX + (notchWidth * 0.60), 0,
-        rightScoop, 0,
+        activeX + (notchWidth * 0.57),
+        notchDepth,
+        activeX + (notchWidth * 0.50),
+        0,
+        rightScoop,
+        0,
       );
       topBorderPath.cubicTo(
-        activeX + (notchWidth * 0.44), notchDepth,
-        activeX + (notchWidth * 0.60), 0,
-        rightScoop, 0,
+        activeX + (notchWidth * 0.57),
+        notchDepth,
+        activeX + (notchWidth * 0.50),
+        0,
+        rightScoop,
+        0,
       );
     }
 
@@ -739,4 +800,3 @@ class _CurvedNavBarPainter extends CustomPainter {
         oldDelegate.notchWidth != notchWidth;
   }
 }
-

@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import '../data/global_state.dart';
+import '../services/sound_service.dart';
+import '../utils/negotiation_chat_helper.dart';
 import '../widgets/animated_favorite_button.dart';
 import '../widgets/product_reviews_modal.dart';
 import '../widgets/quality_info_bottom_sheet.dart';
@@ -306,56 +308,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     });
   }
 
-  void _handleAddToCart() {
-    String mappedUnit = _selectedUnit.toUpperCase();
-    if (_selectedUnit == 'Por Libra') {
-      mappedUnit = 'LIBRA';
-    } else if (_selectedUnit == 'Saco') {
-      mappedUnit = 'SACO';
-    } else if (_selectedUnit == 'Caja') {
-      mappedUnit = 'CAJA';
-    } else if (_selectedUnit == 'Unidad') {
-      mappedUnit = 'UNIDAD';
-    }
+  void _handleStartNegotiation() {
+    HapticFeedback.selectionClick();
+    SoundService.playButtonClick();
 
     final double unitPrice = _getCurrentUnitPrice();
-
-    final cartProduct = {
-      ...widget.product,
-      'unit': mappedUnit,
-      'saleType': _selectedSaleType,
-      'price': '\$${unitPrice.toStringAsFixed(2)}',
-      'priceNum': unitPrice,
-    };
-
-    for (int i = 0; i < _quantity; i++) {
-      addToCart(cartProduct);
-    }
-
     final isWholesale = _selectedSaleType == 'mayor';
-    final modeLabel = isWholesale ? ' (Al por mayor)' : '';
 
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '$_quantity $mappedUnit$modeLabel agregado(s) al carrito',
-                style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: isWholesale ? const Color(0xFF0284C7) : const Color(0xFF00462f),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-      ),
+    final payload = buildNegotiationChatPayload(
+      widget.product,
+      quantity: _quantity,
+      unit: _selectedUnit,
+      unitPrice: unitPrice,
+      saleType: isWholesale ? 'Por Mayor' : 'Al Detalle',
+      isWholesale: isWholesale,
     );
+
+    context.push('/chat-detail', extra: payload);
   }
 
   void _showSupplierQuickView() {
@@ -1190,10 +1159,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ],
                   ),
                   const SizedBox(width: 24),
-                  // Add to Cart Button
+                  // Start Immediate Negotiation Button
                   Expanded(
                     child: GestureDetector(
-                      onTap: _handleAddToCart,
+                      onTap: _handleStartNegotiation,
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         decoration: BoxDecoration(
@@ -1212,14 +1181,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                _selectedSaleType == 'mayor' ? Icons.inventory_2_outlined : Icons.shopping_cart_outlined,
+                              const Icon(
+                                Icons.handshake_outlined,
                                 color: Colors.white,
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'Agregar al carrito',
+                                'Negociar ahora',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,

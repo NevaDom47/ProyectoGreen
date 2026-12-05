@@ -171,8 +171,7 @@ void main() {
 
       // Verify response time banner is visible
       expect(find.byKey(const ValueKey('chat_response_time_banner')), findsOneWidget);
-      expect(find.textContaining('⚡ Tendrás respuesta aproximadamente'), findsOneWidget);
-      expect(find.textContaining('Tiempo promedio habitual'), findsOneWidget);
+      expect(find.textContaining('Tendrás respuesta aproximadamente'), findsOneWidget);
 
       // Tap dismiss icon
       final dismissBtn = find.byKey(const ValueKey('dismiss_response_time_banner'));

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:app_mercadito/screens/search_screen.dart';
+import 'package:app_mercadito/screens/chat_detail_screen.dart';
 
 class _TestHttpOverrides extends HttpOverrides {
   @override
@@ -75,7 +77,7 @@ void main() {
     HttpOverrides.global = null;
   });
 
-  testWidgets('SearchScreen product card displays horizontal layout with left image, details, and right cart icon', (WidgetTester tester) async {
+  testWidgets('SearchScreen product card displays horizontal layout with left image, details, and right negotiate icon', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -83,9 +85,25 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
+    final router = GoRouter(
+      initialLocation: '/search',
+      routes: [
+        GoRoute(
+          path: '/search',
+          builder: (context, state) => const SearchScreen(),
+        ),
+        GoRoute(
+          path: '/chat-detail',
+          builder: (context, state) => ChatDetailScreen(
+            provider: state.extra as Map<String, dynamic>?,
+          ),
+        ),
+      ],
+    );
+
     await tester.pumpWidget(
-      const MaterialApp(
-        home: SearchScreen(),
+      MaterialApp.router(
+        routerConfig: router,
       ),
     );
 
@@ -120,16 +138,19 @@ void main() {
     expect(find.byIcon(Icons.location_on), findsWidgets);
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsWidgets);
 
-    // Verify shopping cart icon button on the right
-    expect(find.byIcon(Icons.shopping_cart_outlined), findsWidgets);
+    // Verify negotiate icon button on the right (no shopping cart icon)
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    final negotiateButtons = find.byIcon(Icons.handshake_outlined);
+    expect(negotiateButtons, findsWidgets);
 
-    // Tap shopping cart button on the first card
-    final cartButtons = find.byIcon(Icons.shopping_cart_outlined);
-    await tester.tap(cartButtons.first);
-    await tester.pumpAndSettle();
+    // Tap negotiate button on the first card and verify immediate navigation to chat
+    await tester.tap(negotiateButtons.first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-    // Verify SnackBar feedback
-    expect(find.textContaining('Añadido al carrito'), findsOneWidget);
+    expect(find.byType(ChatDetailScreen), findsOneWidget);
+    expect(find.text('Don Pedro H.'), findsOneWidget);
+    expect(find.text('Papa Blanca Alpha'), findsOneWidget);
   });
 
   testWidgets('SearchScreen allows switching between Detalle and Por Mayor mode', (WidgetTester tester) async {

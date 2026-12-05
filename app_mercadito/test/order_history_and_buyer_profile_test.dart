@@ -272,7 +272,7 @@ void main() {
       expect(find.text('CALIDAD'), findsWidgets);
       expect(find.text('PROVEEDOR'), findsWidgets);
       expect(find.text('UBICACIÓN'), findsWidgets);
-      expect(find.text('AGREGAR AL CARRITO'), findsWidgets);
+      expect(find.text('NEGOCIAR'), findsWidgets);
     });
   });
 }

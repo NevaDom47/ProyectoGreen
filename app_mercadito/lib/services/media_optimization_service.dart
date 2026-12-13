@@ -356,14 +356,30 @@ class MediaOptimizationService {
       );
     }
 
-    final outDir = await _resolveMediaCacheDir();
-    final filename =
-        'opt_photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
-    final outFile = File('${outDir.path}${Platform.pathSeparator}$filename');
-    await outFile.writeAsBytes(compressed.bytes, flush: true);
+    String resultPath;
+    if (kIsWeb && _outputDirectoryDelegate == null) {
+      resultPath = Uri.dataFromBytes(
+        compressed.bytes,
+        mimeType: 'image/jpeg',
+      ).toString();
+    } else {
+      try {
+        final outDir = await _resolveMediaCacheDir();
+        final filename =
+            'opt_photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
+        final outFile = File('${outDir.path}${Platform.pathSeparator}$filename');
+        await outFile.writeAsBytes(compressed.bytes, flush: true);
+        resultPath = outFile.path;
+      } on MissingPluginException {
+        resultPath = Uri.dataFromBytes(
+          compressed.bytes,
+          mimeType: 'image/jpeg',
+        ).toString();
+      }
+    }
 
     return OptimizedPhotoResult(
-      filePath: outFile.path,
+      filePath: resultPath,
       originalBytes: compressed.originalBytes,
       optimizedBytes: compressed.optimizedBytes,
       width: compressed.width,

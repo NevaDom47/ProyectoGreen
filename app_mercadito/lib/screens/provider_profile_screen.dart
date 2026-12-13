@@ -14,6 +14,7 @@ import '../services/privacy_service.dart';
 import '../services/sound_service.dart';
 import '../utils/negotiation_chat_helper.dart';
 import '../widgets/report_user_bottom_sheet.dart';
+import '../widgets/profile_image_picker_sheet.dart';
 import 'product_detail_screen.dart';
 
 class ProviderProfileScreen extends StatefulWidget {
@@ -202,7 +203,10 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> with Tick
                                         bottomRight: Radius.circular(32),
                                       ),
                                       image: DecorationImage(
-                                        image: NetworkImage(widget.provider['banner'] ?? widget.provider['img'] ?? ''),
+                                        image: resolveAdaptiveImageProvider(
+                                          (widget.provider['banner'] ?? widget.provider['img'] ?? '').toString(),
+                                          'assets/images/Backgorund default.png',
+                                        ),
                                         fit: BoxFit.cover,
                                       ),
                                     ),

@@ -1587,7 +1587,24 @@ Widget _buildLocalOrNetworkProductImage(
       ),
     );
   }
-  if (!path.startsWith('http://') && !path.startsWith('https://') && !kIsWeb) {
+  if (path.startsWith('data:image')) {
+    try {
+      return Image.memory(
+        UriData.parse(path).contentAsBytes(),
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => Container(
+          color: surfaceColor,
+          child: const Icon(Icons.image_not_supported),
+        ),
+      );
+    } catch (_) {
+      return Container(
+        color: surfaceColor,
+        child: const Icon(Icons.image_not_supported),
+      );
+    }
+  }
+  if (!path.startsWith('http://') && !path.startsWith('https://') && !path.startsWith('blob:') && !kIsWeb) {
     return Image.file(
       File(path),
       fit: fit,

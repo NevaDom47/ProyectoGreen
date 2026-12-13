@@ -1,24 +1,28 @@
-import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import '../services/media_optimization_service.dart';
 import '../services/user_session.dart';
 import '../services/negotiation_closure_service.dart';
 import '../services/reviews_service.dart';
+import '../widgets/profile_image_picker_sheet.dart';
 import 'seller_policies_screen.dart';
 import 'business_hours_screen.dart';
 import 'business_verification_screen.dart';
 import '../widgets/verified_badge.dart';
 
 class MyProviderProfileScreen extends StatefulWidget {
-  const MyProviderProfileScreen({super.key});
+  final MediaOptimizationService? mediaService;
+
+  const MyProviderProfileScreen({super.key, this.mediaService});
 
   @override
   State<MyProviderProfileScreen> createState() => _MyProviderProfileScreenState();
 }
 
 class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
+  late final MediaOptimizationService _mediaService =
+      widget.mediaService ?? MediaOptimizationService();
   // Mock products list based on the design files
   final List<Map<String, dynamic>> _myProducts = [
     {
@@ -50,19 +54,34 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
   ];
 
   ImageProvider _loadImage(String path, String defaultAsset) {
-    if (path.isEmpty) {
-      return AssetImage(defaultAsset);
-    }
-    if (path.startsWith('http') || path.startsWith('blob:')) {
-      return NetworkImage(path);
-    }
-    if (path.startsWith('assets/')) {
-      return AssetImage(path);
-    }
-    if (kIsWeb) {
-      return NetworkImage(path);
-    }
-    return FileImage(File(path));
+    return resolveAdaptiveImageProvider(path, defaultAsset);
+  }
+
+  void _openProfileMediaPicker(
+    BuildContext context,
+    ProfileImageTarget target,
+  ) {
+    final isAvatar = target == ProfileImageTarget.profileAvatar;
+    final currentVal = isAvatar
+        ? (UserSession.profilePictureUrl ?? '')
+        : (UserSession.bannerPictureUrl ?? '');
+
+    showProfileImagePickerSheet(
+      context: context,
+      target: target,
+      mediaService: _mediaService,
+      hasCustomImage: currentVal.isNotEmpty,
+      onImageChanged: (newPath) {
+        if (!mounted) return;
+        setState(() {
+          if (isAvatar) {
+            UserSession.profilePictureUrl = newPath;
+          } else {
+            UserSession.bannerPictureUrl = newPath;
+          }
+        });
+      },
+    );
   }
 
   void _openClientPreview(BuildContext context, String fullName, String specialty, String salesType, String avatarUrl) {
@@ -84,6 +103,7 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       'open': true,
       'closeTime': '6:00 PM',
       'img': avatarUrl,
+      'banner': UserSession.bannerPictureUrl,
       'verified': true,
       'products': _myProducts,
       'policies': UserSession.currentSellerPolicies,
@@ -803,95 +823,132 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       ),
       child: Column(
         children: [
-          // Banner Image
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.bottomCenter,
-            children: [
-              Container(
-                height: 160,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: _loadImage(bannerImage, 'assets/images/Backgorund default.png'),
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.25),
-                ),
-              ),
-              // Overlapping Profile Avatar
-              Positioned(
-                bottom: -50,
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: cardBgColor, width: 4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
-                          )
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image(
-                          image: _loadImage(avatarUrl, defaultAvatar),
-                          fit: BoxFit.cover,
+          // Banner Image + Overlapping Avatar inside explicit 210px hit-test box
+          SizedBox(
+            height: 210,
+            width: double.infinity,
+            child: Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 160,
+                  child: Semantics(
+                    button: true,
+                    label: 'Cambiar banner',
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        key: const Key('provider_banner_image_tap'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _openProfileMediaPicker(
+                          context,
+                          ProfileImageTarget.businessBanner,
                         ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => _openBusinessVerificationScreen(context),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: cardBgColor, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.15),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            image: DecorationImage(
+                              image: _loadImage(bannerImage, 'assets/images/Backgorund default.png'),
+                              fit: BoxFit.cover,
                             ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(
-                            UserSession.isProviderVerified
-                                ? Icons.verified
-                                : UserSession.isVerificationPending
-                                    ? Icons.hourglass_top_rounded
-                                    : UserSession.isVerificationRejected
-                                        ? Icons.error_outline
-                                        : Icons.verified,
-                            color: UserSession.isProviderVerified
-                                ? VerifiedBadge.verifiedBlue
-                                : UserSession.isVerificationPending
-                                    ? const Color(0xFFD97706)
-                                    : UserSession.isVerificationRejected
-                                        ? const Color(0xFFDC2626)
-                                        : const Color(0xFF94A3B8),
-                            size: 19,
+                          ),
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.25),
                           ),
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                // Overlapping Profile Avatar (100% inside 210px Stack hit bounds)
+                Positioned(
+                  top: 110,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Semantics(
+                        button: true,
+                        label: 'Cambiar foto de perfil',
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            key: const Key('provider_profile_avatar_tap'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _openProfileMediaPicker(
+                              context,
+                              ProfileImageTarget.profileAvatar,
+                            ),
+                            child: Container(
+                              width: 100,
+                              height: 100,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: cardBgColor, width: 4),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4),
+                                  )
+                                ],
+                              ),
+                              child: ClipOval(
+                                child: Image(
+                                  image: _loadImage(avatarUrl, defaultAvatar),
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => _openBusinessVerificationScreen(context),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: cardBgColor, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Icon(
+                              UserSession.isProviderVerified
+                                  ? Icons.verified
+                                  : UserSession.isVerificationPending
+                                      ? Icons.hourglass_top_rounded
+                                      : UserSession.isVerificationRejected
+                                          ? Icons.error_outline
+                                          : Icons.verified,
+                              color: UserSession.isProviderVerified
+                                  ? VerifiedBadge.verifiedBlue
+                                  : UserSession.isVerificationPending
+                                      ? const Color(0xFFD97706)
+                                      : UserSession.isVerificationRejected
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFF94A3B8),
+                              size: 19,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 60),
+          const SizedBox(height: 10),
 
           // Business Details
           Row(

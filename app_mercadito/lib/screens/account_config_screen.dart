@@ -185,7 +185,7 @@ class _AccountConfigScreenState extends State<AccountConfigScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 16),
-              _buildProfileSection(theme, isDark, surfaceColor, onSurfaceColor, secondaryTextColor),
+              _buildProfileSection(surfaceColor, onSurfaceColor),
               const SizedBox(height: 32),
               _buildSectionHeader('INFORMACIÓN PERSONAL', secondaryTextColor),
               const SizedBox(height: 16),
@@ -202,55 +202,28 @@ class _AccountConfigScreenState extends State<AccountConfigScreen> {
     );
   }
 
-  Widget _buildProfileSection(ThemeData theme, bool isDark, Color surfaceColor, Color onSurfaceColor, Color secondaryTextColor) {
+  Widget _buildProfileSection(Color surfaceColor, Color onSurfaceColor) {
     const avatarUrl = 'https://lh3.googleusercontent.com/aida-public/AB6AXuBsIZyjU5mngGZVEHpehZnqLVn6gyd1kdzZNZHsiz7vXNJjiy5tPJ3Sh1HDtSAqwIrXET6t6AyIQB_JPZ5ab6IaEwqNl5W6g2qIP6JDYJJRRCqN04QcIYkR7uHXnesSDIClo2z9HlmZUNwsGGg2kFDzbCuDPGPs850rYWNJjfjiJ5h4-lZ9ZWHskxaDKZ61BPMJjHTU68qbM1zlyh8egGJuh3F9yKIms7grS7M-eyV46-rmWPkzmtTXJ__o7QrUUhU0mnCEcQ6RNzI';
-    
+
     return Column(
       children: [
-        Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: surfaceColor, width: 4),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                  )
-                ],
-              ),
-              child: const CircleAvatar(
-                backgroundImage: NetworkImage(avatarUrl),
-              ),
-            ),
-            InkWell(
-              onTap: () {
-                // Placeholder for Avatar Edit
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Función de editar avatar próximamente'))
-                );
-              },
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF00462f),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 4,
-                    )
-                  ],
-                ),
-                child: const Icon(Icons.edit, color: Colors.white, size: 16),
-              ),
-            ),
-          ],
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: surfaceColor, width: 4),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+              )
+            ],
+          ),
+          child: CircleAvatar(
+            backgroundImage: const NetworkImage(avatarUrl),
+            onBackgroundImageError: (exception, stackTrace) {},
+          ),
         ),
         const SizedBox(height: 16),
         Text(

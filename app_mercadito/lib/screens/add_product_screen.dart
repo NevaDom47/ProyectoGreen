@@ -254,6 +254,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
   String _activePricingTab = 'detalle'; // 'detalle' o 'mayor'
   bool _enableRetail = true;
   bool _enableWholesale = true;
+  bool _dismissedRetailMarketSuggestion = false;
+  bool _dismissedWholesaleMarketSuggestion = false;
 
   // Top Input Form state for adding Retail Units
   String _newRetailUnit = 'Und';
@@ -453,6 +455,20 @@ class _AddProductScreenState extends State<AddProductScreen> {
           _showProductSuggestions = true;
         });
       }
+    });
+
+    _newRetailPriceCtrl.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _dismissedRetailMarketSuggestion = false;
+      });
+    });
+
+    _newWholesalePriceCtrl.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _dismissedWholesaleMarketSuggestion = false;
+      });
     });
 
     _checkAndShowTutorial();
@@ -815,7 +831,19 @@ class _AddProductScreenState extends State<AddProductScreen> {
         errorBuilder: (context, error, stackTrace) => fallbackWidget,
       );
     }
-    if (!path.startsWith('http://') && !path.startsWith('https://') && !kIsWeb) {
+    if (path.startsWith('data:image')) {
+      try {
+        return Image.memory(
+          UriData.parse(path).contentAsBytes(),
+          width: double.infinity,
+          fit: fit,
+          errorBuilder: (context, error, stackTrace) => fallbackWidget,
+        );
+      } catch (_) {
+        return fallbackWidget;
+      }
+    }
+    if (!path.startsWith('http://') && !path.startsWith('https://') && !path.startsWith('blob:') && !kIsWeb) {
       return Image.file(
         File(path),
         width: double.infinity,
@@ -3845,6 +3873,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
       _selectedCategory = product.category;
       _skuController.text = _generateSKU(product.name, product.category);
       _showProductSuggestions = false;
+      _dismissedRetailMarketSuggestion = false;
+      _dismissedWholesaleMarketSuggestion = false;
       _nameFocusNode.unfocus();
     });
   }
@@ -4579,328 +4609,359 @@ class _AddProductScreenState extends State<AddProductScreen> {
     );
   }
 
-  Widget _buildMarketPriceAdvisorCard(Color cardBg) {
-    if (_selectedStandardProduct == null) {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: primaryColor.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: primaryColor.withValues(alpha: 0.2)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: primaryColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.insights_rounded, color: primaryColor, size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Control Inteligente de Precios Mercadito',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: primaryColor,
-                    ),
+  /// Comparación compacta con precio de mercado integrada dentro de Configurar y Agregar Unidad.
+  /// Se muestra en cuanto el proveedor digita un monto (o en modo edición con precio existente).
+  Widget _buildUnifiedMarketComparisonBox({
+    required bool isWholesale,
+    required Color accentColor,
+  }) {
+    final product = _selectedStandardProduct;
+    if (product == null) return const SizedBox.shrink();
+
+    final TextEditingController newInputCtrl =
+        isWholesale ? _newWholesalePriceCtrl : _newRetailPriceCtrl;
+    final TextEditingController? defaultSavedCtrl = isWholesale
+        ? _defaultWholesaleConfig?.wholesalePriceCtrl
+        : _defaultRetailConfig?.retailPriceCtrl;
+
+    final double? typedPrice = double.tryParse(newInputCtrl.text.trim());
+    final bool isFromTypedInput = typedPrice != null && typedPrice > 0;
+    final double? savedPrice = widget.initialProduct != null && defaultSavedCtrl != null
+        ? double.tryParse(defaultSavedCtrl.text.trim())
+        : null;
+
+    final double? comparedPrice = isFromTypedInput
+        ? typedPrice
+        : (savedPrice != null && savedPrice > 0 ? savedPrice : null);
+
+    if (comparedPrice == null) {
+      return const SizedBox.shrink();
+    }
+
+    final bool isDismissed = isWholesale
+        ? _dismissedWholesaleMarketSuggestion
+        : _dismissedRetailMarketSuggestion;
+    final evaluation = product.evaluatePrice(comparedPrice, isWholesale: isWholesale);
+    final double refPrice = evaluation.referencePrice;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color cardBg = AppTheme.getCardColor(context);
+    final Color textColor = AppTheme.getTextColor(context);
+    final Color subtextColor = AppTheme.getSecondaryTextColor(context);
+
+    if (isDismissed) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Container(
+          key: Key('kept_price_chip_${isWholesale ? 'wholesale' : 'retail'}'),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accentColor.withValues(alpha: 0.28)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.check_circle_outline, size: 15, color: accentColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Precio mantenido (\$${comparedPrice.toStringAsFixed(2)}) • Mercado: \$${refPrice.toStringAsFixed(2)}',
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
                   ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Selecciona un producto del catálogo oficial arriba para comparar tus precios en tiempo real con el promedio de mercado.',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 10.5,
-                      color: onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    if (isWholesale) {
+                      _dismissedWholesaleMarketSuggestion = false;
+                    } else {
+                      _dismissedRetailMarketSuggestion = false;
+                    }
+                  });
+                },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  'Comparar',
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
-
-    final product = _selectedStandardProduct!;
-    final isDetalleActive = _activePricingTab == 'detalle';
-    final double enteredPrice = isDetalleActive
-        ? (_defaultRetailConfig != null
-            ? (double.tryParse(_defaultRetailConfig!.retailPriceCtrl.text.trim()) ?? 0.0)
-            : (double.tryParse(_newRetailPriceCtrl.text.trim()) ?? 0.0))
-        : (_defaultWholesaleConfig != null
-            ? (double.tryParse(_defaultWholesaleConfig!.wholesalePriceCtrl.text.trim()) ?? 0.0)
-            : (double.tryParse(_newWholesalePriceCtrl.text.trim()) ?? 0.0));
-
-    final evaluation = product.evaluatePrice(enteredPrice, isWholesale: !isDetalleActive);
-    final refPrice = isDetalleActive ? product.referenceRetailPrice : product.referenceWholesalePrice;
 
     Color badgeColor;
     Color badgeBg;
     Color borderColor;
     IconData statusIcon;
     String statusTitle;
+    String conciseHint;
 
     switch (evaluation.status) {
       case PriceMarketStatus.expensive:
-        badgeColor = const Color(0xFFBA1A1A);
-        badgeBg = const Color(0xFFFFF0F0);
-        borderColor = const Color(0xFFFFCDD2);
+        badgeColor = isDark ? const Color(0xFFF87171) : const Color(0xFFBA1A1A);
+        badgeBg = isDark ? const Color(0xFF2B1719) : const Color(0xFFFFF2F2);
+        borderColor = badgeColor.withValues(alpha: 0.38);
         statusIcon = Icons.trending_up_rounded;
-        statusTitle = 'Precio por Encima del Mercado (Caro)';
+        statusTitle = 'Precio Alto (Caro)';
+        conciseHint = 'Sugerencia: ajusta cerca de \$${refPrice.toStringAsFixed(2)}.';
         break;
       case PriceMarketStatus.cheap:
-        badgeColor = const Color(0xFF0284C7);
-        badgeBg = const Color(0xFFF0F9FF);
-        borderColor = const Color(0xFFBAE6FD);
+        badgeColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+        badgeBg = isDark ? const Color(0xFF132230) : const Color(0xFFF0F9FF);
+        borderColor = badgeColor.withValues(alpha: 0.38);
         statusIcon = Icons.price_check_rounded;
-        statusTitle = 'Precio de Oportunidad (Económico / Barato)';
+        statusTitle = 'Precio de Oportunidad';
+        conciseHint = 'Por debajo del mercado; atrae compradores.';
         break;
       case PriceMarketStatus.fair:
-        badgeColor = const Color(0xFF016042);
-        badgeBg = const Color(0xFFF0F7F3);
-        borderColor = const Color(0xFFA5C2B7);
+        badgeColor = isDark ? const Color(0xFF34D399) : const Color(0xFF016042);
+        badgeBg = isDark ? const Color(0xFF122620) : const Color(0xFFF0F7F3);
+        borderColor = badgeColor.withValues(alpha: 0.38);
         statusIcon = Icons.check_circle_rounded;
-        statusTitle = 'Precio Competitivo (En Rango Justo)';
+        statusTitle = 'Precio Competitivo';
+        conciseHint = 'En rango justo de mercado.';
         break;
     }
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: badgeBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor, width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Status Badge & Channel
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
+    final bool hasDifference = (comparedPrice - refPrice).abs() > 0.01;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        key: Key('unified_market_comparison_${isWholesale ? 'wholesale' : 'retail'}'),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: badgeBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor, width: 1.1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(statusIcon, color: badgeColor, size: 17),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    statusTitle,
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: badgeColor,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                child: Icon(statusIcon, color: badgeColor, size: 16),
+                if (evaluation.percentageDiff != 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${evaluation.percentageDiff > 0 ? '+' : ''}${evaluation.percentageDiff.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: borderColor.withValues(alpha: 0.65)),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            statusTitle,
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: badgeColor,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                        Text(
+                          'TU MONTO',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: subtextColor,
+                          ),
+                        ),
+                        Text(
+                          '\$${comparedPrice.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            color: badgeColor,
                           ),
                         ),
                       ],
                     ),
-                    Text(
-                      'Análisis para: ${product.name} (${isDetalleActive ? 'Venta al Detalle' : 'Venta al Por Mayor'})',
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 10,
-                        color: onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (evaluation.percentageDiff != 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
                   ),
-                  child: Text(
-                    '${evaluation.percentageDiff > 0 ? '+' : ''}${evaluation.percentageDiff.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: badgeColor,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Price Comparison Metrics Box
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderColor.withValues(alpha: 0.7)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'TU PRECIO',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: onSurfaceVariant,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '\$${enteredPrice.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: badgeColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(width: 1, height: 28, color: outlineColor),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'PROMEDIO MERCADO',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: onSurfaceVariant,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '\$${refPrice.toStringAsFixed(2)} / ${product.defaultUnit}',
-                        style: const TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Advice Text
-          Text(
-            evaluation.advice,
-            style: const TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 11,
-              color: onSurface,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // One-Click Align Button
-          if ((enteredPrice - refPrice).abs() > 0.01)
-            InkWell(
-              onTap: () {
-                setState(() {
-                  if (isDetalleActive) {
-                    if (_defaultRetailConfig != null) {
-                      _defaultRetailConfig!.retailPriceCtrl.text = refPrice.toStringAsFixed(2);
-                    } else {
-                      _newRetailPriceCtrl.text = refPrice.toStringAsFixed(2);
-                    }
-                  } else {
-                    if (_defaultWholesaleConfig != null) {
-                      _defaultWholesaleConfig!.wholesalePriceCtrl.text = refPrice.toStringAsFixed(2);
-                    } else {
-                      _newWholesalePriceCtrl.text = refPrice.toStringAsFixed(2);
-                    }
-                  }
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Row(
+                  Container(width: 1, height: 24, color: AppTheme.getBorderColor(context)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.check_circle, color: Colors.white, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text('Precio ajustado automáticamente a \$${refPrice.toStringAsFixed(2)} (Promedio de Mercado).'),
+                        Text(
+                          'PROMEDIO MERCADO',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: subtextColor,
+                          ),
+                        ),
+                        Text(
+                          '\$${refPrice.toStringAsFixed(2)} / ${product.defaultUnit}',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: textColor,
+                          ),
                         ),
                       ],
                     ),
-                    backgroundColor: const Color(0xFF016042),
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(seconds: 2),
                   ),
-                );
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.5)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_fix_high_rounded, size: 14, color: badgeColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Alinear con Precio Sugerido de Mercado (\$${refPrice.toStringAsFixed(2)})',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: badgeColor,
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              conciseHint,
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+            if (hasDifference) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 38,
+                      child: OutlinedButton(
+                        key: Key('btn_adjust_market_price_${isWholesale ? 'wholesale' : 'retail'}'),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: cardBg,
+                          foregroundColor: badgeColor,
+                          side: BorderSide(color: badgeColor.withValues(alpha: 0.65)),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
+                        onPressed: () {
+                          final formatted = refPrice.toStringAsFixed(2);
+                          setState(() {
+                            if (isFromTypedInput || defaultSavedCtrl == null) {
+                              newInputCtrl.text = formatted;
+                            } else {
+                              defaultSavedCtrl.text = formatted;
+                            }
+                            if (isWholesale) {
+                              _dismissedWholesaleMarketSuggestion = false;
+                            } else {
+                              _dismissedRetailMarketSuggestion = false;
+                            }
+                          });
+                          SoundService.playInAppNotification();
+                          ScaffoldMessenger.of(context).clearSnackBars();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Precio ajustado a \$$formatted (Mercado).'),
+                              backgroundColor: const Color(0xFF016042),
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Ajustar a \$${refPrice.toStringAsFixed(2)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 38,
+                      child: TextButton(
+                        key: Key('btn_keep_entered_price_${isWholesale ? 'wholesale' : 'retail'}'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: subtextColor,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                            side: BorderSide(color: AppTheme.getBorderColor(context)),
+                          ),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            if (isWholesale) {
+                              _dismissedWholesaleMarketSuggestion = true;
+                            } else {
+                              _dismissedRetailMarketSuggestion = true;
+                            }
+                          });
+                        },
+                        child: const Text(
+                          'Mantener precio',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -5124,11 +5185,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Market Price Intelligence Advisor (Control de Precios en Tiempo Real)
-          _buildMarketPriceAdvisorCard(cardBg),
-          const SizedBox(height: 14),
-
-          // Render active configuration section
+          // Render active configuration section (1. Forma de Venta, 2. Bloque Unificado Configurar + Mercado)
           if (isDetalleActive)
             _buildRetailChannelSection(cardBg)
           else
@@ -5410,6 +5467,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           children: [
                             _buildFieldLabel('PRECIO AL DETALLE *'),
                             TextFormField(
+                              key: const Key('input_retail_unit_price'),
                               controller: _newRetailPriceCtrl,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               decoration: _buildInputDecoration(
@@ -5421,6 +5479,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  _buildUnifiedMarketComparisonBox(
+                    isWholesale: false,
+                    accentColor: primaryColor,
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
@@ -5449,6 +5511,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     ),
                   ),
                 ] else if (_retailConfigs.length >= 4) ...[
+                  _buildUnifiedMarketComparisonBox(
+                    isWholesale: false,
+                    accentColor: primaryColor,
+                  ),
+                  const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
@@ -5798,6 +5865,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           children: [
                             _buildFieldLabel('PRECIO MAYORISTA *'),
                             TextFormField(
+                              key: const Key('input_wholesale_unit_price'),
                               controller: _newWholesalePriceCtrl,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               decoration: _buildInputDecoration(
@@ -5908,6 +5976,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                       ),
                     ],
                   ),
+                  _buildUnifiedMarketComparisonBox(
+                    isWholesale: true,
+                    accentColor: wholesaleBlue,
+                  ),
                   const SizedBox(height: 10),
 
                   // Botón Agregar
@@ -5937,6 +6009,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     ),
                   ),
                 ] else if (_wholesaleConfigs.length >= 4) ...[
+                  _buildUnifiedMarketComparisonBox(
+                    isWholesale: true,
+                    accentColor: wholesaleBlue,
+                  ),
+                  const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(

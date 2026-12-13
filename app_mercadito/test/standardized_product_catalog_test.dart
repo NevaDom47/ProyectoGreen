@@ -189,20 +189,106 @@ void main() {
       // Verify official badge is active
       expect(find.text('Oficial'), findsOneWidget);
 
-      // Verify Market Price Advisor identifies it as Caro
+      // Verify Market Price Advisor identifies it as Caro inside unified block
       expect(find.textContaining('Caro'), findsWidgets);
       expect(find.text('PROMEDIO MERCADO'), findsOneWidget);
       expect(find.textContaining('28.50'), findsWidgets);
 
-      // Test "Alinear con Precio Sugerido de Mercado" button
-      final alignButton = find.textContaining('Alinear con Precio Sugerido de Mercado');
-      expect(alignButton, findsOneWidget);
+      // Verify order: Forma de Venta al Detalle appears ABOVE Configurar y Agregar Unidad al Detalle
+      final formaVentaPos = tester.getTopLeft(find.text('Forma de Venta al Detalle'));
+      final configurarPos = tester.getTopLeft(find.text('Configurar y Agregar Unidad al Detalle'));
+      expect(formaVentaPos.dy, lessThan(configurarPos.dy));
 
-      await tester.tap(alignButton);
+      // Test "Ajustar a $28.50" button (short unified action)
+      final adjustButton = find.byKey(const Key('btn_adjust_market_price_retail'));
+      expect(adjustButton, findsOneWidget);
+      expect(find.byKey(const Key('btn_keep_entered_price_retail')), findsOneWidget);
+
+      await tester.ensureVisible(adjustButton);
+      await tester.tap(adjustButton);
       await tester.pumpAndSettle();
 
-      // After aligning, status should change to Competitivo / Justo
+      // After adjusting, status should change to Competitivo
       expect(find.textContaining('Competitivo'), findsWidgets);
+    });
+
+    testWidgets('Unified Config + Market box stays clean until typing, compares on input, and supports Ajustar or Mantener', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: AddProductScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Select Tomate Saladette (ref retail 28.50, wholesale 22.00)
+      final nameField = find.byType(TextFormField).first;
+      await tester.enterText(nameField, 'tom');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tomate Saladette'));
+      await tester.pumpAndSettle();
+
+      // 1. Forma de Venta above Configurar y Agregar Unidad al Detalle
+      final formaPos = tester.getTopLeft(find.text('Forma de Venta al Detalle'));
+      final configPos = tester.getTopLeft(find.text('Configurar y Agregar Unidad al Detalle'));
+      expect(formaPos.dy, lessThan(configPos.dy));
+
+      // Before typing a price, unified market comparison is not shown
+      expect(find.byKey(const Key('unified_market_comparison_retail')), findsNothing);
+
+      // 2. Typing an expensive price (45.00) triggers live comparison inside unified block
+      final priceInput = find.byKey(const Key('input_retail_unit_price'));
+      await tester.ensureVisible(priceInput);
+      await tester.enterText(priceInput, '45.00');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('unified_market_comparison_retail')), findsOneWidget);
+      expect(find.textContaining('Caro'), findsOneWidget);
+      expect(find.text('Ajustar a \$28.50'), findsOneWidget);
+      expect(find.text('Mantener precio'), findsOneWidget);
+
+      // 3. Keeping price dismisses suggestion without altering typed amount
+      await tester.ensureVisible(find.byKey(const Key('btn_keep_entered_price_retail')));
+      await tester.tap(find.byKey(const Key('btn_keep_entered_price_retail')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('kept_price_chip_retail')), findsOneWidget);
+      expect(find.text('45.00'), findsOneWidget);
+
+      // 4. Typing a cheap/opportunity price (18.00) shows Precio de Oportunidad and Ajustar updates input
+      await tester.enterText(priceInput, '18.00');
+      await tester.pumpAndSettle();
+      expect(find.text('Precio de Oportunidad'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('btn_adjust_market_price_retail')));
+      await tester.tap(find.byKey(const Key('btn_adjust_market_price_retail')));
+      await tester.pumpAndSettle();
+      expect(find.text('Precio Competitivo'), findsOneWidget);
+      expect(find.text('28.50'), findsWidgets);
+
+      // 5. Switch to Por Mayor tab: same vertical order and live wholesale comparison
+      final porMayorTab = find.text('Por Mayor').last;
+      await tester.ensureVisible(porMayorTab);
+      await tester.tap(porMayorTab);
+      await tester.pumpAndSettle();
+
+      final formaMayorPos = tester.getTopLeft(find.text('Forma de Venta al Por Mayor'));
+      final configMayorPos = tester.getTopLeft(find.text('Configurar y Agregar Unidad al Por Mayor'));
+      expect(formaMayorPos.dy, lessThan(configMayorPos.dy));
+
+      final wholesaleInput = find.byKey(const Key('input_wholesale_unit_price'));
+      await tester.ensureVisible(wholesaleInput);
+      await tester.enterText(wholesaleInput, '40.00');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('unified_market_comparison_wholesale')), findsOneWidget);
+      expect(find.text('Ajustar a \$22.00'), findsOneWidget);
     });
 
     testWidgets('Catalog modal bottom sheet opens and allows picking a product', (tester) async {

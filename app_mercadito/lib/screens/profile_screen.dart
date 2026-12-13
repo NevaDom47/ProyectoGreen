@@ -1,14 +1,14 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../data/global_state.dart';
 import '../widgets/animated_favorite_button.dart';
+import '../services/media_optimization_service.dart';
 import '../services/user_session.dart';
 import '../services/reviews_service.dart';
 import '../services/sound_service.dart';
 import '../utils/negotiation_chat_helper.dart';
+import '../widgets/profile_image_picker_sheet.dart';
 import '../widgets/quality_info_bottom_sheet.dart';
 import '../widgets/supplier_quick_view_bottom_sheet.dart';
 import '../widgets/skeleton_loading.dart';
@@ -16,13 +16,17 @@ import 'my_provider_profile_screen.dart';
 import 'order_history_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final MediaOptimizationService? mediaService;
+
+  const ProfileScreen({super.key, this.mediaService});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  late final MediaOptimizationService _mediaService =
+      widget.mediaService ?? MediaOptimizationService();
   bool _isLoading = true;
 
   @override
@@ -36,7 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (UserSession.selectedRole == 'proveedor') {
-      return const MyProviderProfileScreen();
+      return MyProviderProfileScreen(mediaService: widget.mediaService);
     }
 
     final theme = Theme.of(context);
@@ -80,11 +84,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _openBuyerAvatarPicker(BuildContext context) {
+    final currentVal = UserSession.profilePictureUrl ?? '';
+    showProfileImagePickerSheet(
+      context: context,
+      target: ProfileImageTarget.profileAvatar,
+      mediaService: _mediaService,
+      hasCustomImage: currentVal.isNotEmpty,
+      onImageChanged: (newPath) {
+        if (!mounted) return;
+        setState(() {
+          UserSession.profilePictureUrl = newPath;
+        });
+      },
+    );
+  }
+
   Widget _buildHeader(BuildContext context, ThemeData theme, bool isDark, Color cardColor) {
-    final avatarUrl = UserSession.profilePictureUrl ??
-        (UserSession.selectedRole == 'proveedor'
-            ? 'assets/images/Foto Sin perfil Proveedor.png'
-            : 'assets/images/Foto sin perfil.png');
+    final defaultAsset = UserSession.selectedRole == 'proveedor'
+        ? 'assets/images/Foto Sin perfil Proveedor.png'
+        : 'assets/images/Foto sin perfil.png';
+    final avatarUrl = UserSession.profilePictureUrl ?? defaultAsset;
 
     return Container(
       decoration: BoxDecoration(
@@ -118,24 +138,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Stack(
             alignment: Alignment.bottomRight,
             children: [
-              Container(
-                width: 112,
-                height: 112,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3), width: 4),
-                ),
-                padding: const EdgeInsets.all(4),
-                child: ClipOval(
-                  child: Image(
-                    image: avatarUrl.startsWith('http') || avatarUrl.startsWith('blob:')
-                        ? NetworkImage(avatarUrl) as ImageProvider
-                        : (avatarUrl.startsWith('assets/')
-                            ? AssetImage(avatarUrl) as ImageProvider
-                            : (kIsWeb
-                                ? NetworkImage(avatarUrl) as ImageProvider
-                                : FileImage(File(avatarUrl)) as ImageProvider)),
-                    fit: BoxFit.cover,
+              Semantics(
+                button: true,
+                label: 'Cambiar foto de perfil',
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    key: const Key('buyer_profile_avatar_tap'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openBuyerAvatarPicker(context),
+                    child: Container(
+                      width: 112,
+                      height: 112,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3), width: 4),
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: ClipOval(
+                        child: Image(
+                          image: resolveAdaptiveImageProvider(avatarUrl, defaultAsset),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

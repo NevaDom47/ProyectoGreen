@@ -331,32 +331,22 @@ class _MarketAnalysisScreenState extends State<MarketAnalysisScreen> with Single
             ),
             const SizedBox(height: 12),
 
-            // Official Source Metadata Banner
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF142822) : const Color(0xFFE8F2ED),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF1F3D33) : const Color(0xFFCCDFD9),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.verified_outlined, size: 15, color: primaryColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${_snapshot.meta.sourceName} • Boletín ${_formatReportDateBadge(_snapshot.meta.reportDate)} • US\$1 = RD\$ ${_snapshot.meta.usdExchangeRate.toStringAsFixed(2)}',
-                      style: GoogleFonts.manrope(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? const Color(0xFFD1FAE5) : const Color(0xFF016042),
-                      ),
+            // Official Source Metadata (Icon + Text without badge container)
+            Row(
+              children: [
+                Icon(Icons.verified_outlined, size: 15, color: primaryColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_snapshot.meta.sourceName} • Boletín ${_formatReportDateBadge(_snapshot.meta.reportDate)} • US\$1 = RD\$ ${_snapshot.meta.usdExchangeRate.toStringAsFixed(2)}',
+                    style: GoogleFonts.manrope(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFFD1FAE5) : const Color(0xFF016042),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
 
@@ -803,69 +793,13 @@ class _MarketAnalysisScreenState extends State<MarketAnalysisScreen> with Single
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
-                                  Row(
-                                    children: [
-                                      Text(
-                                        variant.code,
-                                        style: GoogleFonts.jetBrainsMono(
-                                          fontSize: 11.5,
-                                          color: onSurfaceVariant,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Builder(
-                                         builder: (context) {
-                                           final String salesMode = variant.salesMode;
-                                           final bool isRetailOnly = salesMode == 'retail_only';
-                                           final bool isWholesaleOnly = salesMode == 'wholesale_only';
-
-                                           final String badgeText = isRetailOnly
-                                               ? 'SOLO DETALLE'
-                                               : (isWholesaleOnly ? 'SOLO MAYOR' : (_isWholesale ? 'MAYOR' : 'DETALLE'));
-
-                                           final Color badgeBg = isRetailOnly
-                                               ? (isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : const Color(0xFFECFDF5))
-                                               : (isWholesaleOnly
-                                                   ? (isDark ? const Color(0xFF075985).withValues(alpha: 0.35) : const Color(0xFFF0F9FF))
-                                                   : (_isWholesale
-                                                       ? (isDark ? const Color(0xFF00415F) : const Color(0xFFE0F2FE))
-                                                       : (isDark ? const Color(0xFF065F46) : const Color(0xFFDCFCE7))));
-
-                                           final Color badgeTextColor = isRetailOnly
-                                               ? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857))
-                                               : (isWholesaleOnly
-                                                   ? (isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1))
-                                                   : (_isWholesale
-                                                       ? (isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1))
-                                                       : (isDark ? const Color(0xFF8BD6B6) : const Color(0xFF15803D))));
-
-                                           return Container(
-                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                             decoration: BoxDecoration(
-                                               color: badgeBg,
-                                               borderRadius: BorderRadius.circular(4),
-                                               border: (isRetailOnly || isWholesaleOnly)
-                                                   ? Border.all(
-                                                       color: isRetailOnly
-                                                           ? (isDark ? const Color(0xFF059669).withValues(alpha: 0.4) : const Color(0xFFA7F3D0))
-                                                           : (isDark ? const Color(0xFF0284C7).withValues(alpha: 0.4) : const Color(0xFFBAE6FD)),
-                                                       width: 0.8,
-                                                     )
-                                                   : null,
-                                             ),
-                                             child: Text(
-                                               badgeText,
-                                               style: GoogleFonts.jetBrainsMono(
-                                                 fontSize: 9,
-                                                 fontWeight: FontWeight.bold,
-                                                 color: badgeTextColor,
-                                               ),
-                                             ),
-                                           );
-                                         },
-                                       ),
-                                    ],
+                                  Text(
+                                    variant.code,
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 11.5,
+                                      color: onSurfaceVariant,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),

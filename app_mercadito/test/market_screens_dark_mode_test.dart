@@ -123,12 +123,30 @@ void main() {
       // Check 'Reporte Oficial del Día'
       expect(find.text('Reporte Oficial del Día'), findsOneWidget);
 
-      // Check stats labels
+      // Check dropdown defaulted to Mercado Nuevo (0)
+      final dropdown = tester.widget<DropdownButton<int>>(
+        find.byKey(const Key('market_selector_dropdown')),
+      );
+      expect(dropdown.value, 0);
+
+      // Check stats labels (collapsed by default)
       expect(find.text('MÍNIMO'), findsOneWidget);
       expect(find.text('PROMEDIO'), findsOneWidget);
       expect(find.text('MÁXIMO'), findsOneWidget);
+      expect(find.text('Promedio del Mes'), findsNothing);
 
-      // Check Disclaimer Banner
+      // Expand PROMEDIO and open concept sheet
+      await tester.tap(find.byKey(const Key('stat_card_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Promedio del Mes'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('stat_concept_info_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Precio Promedio del Mes'), findsOneWidget);
+      await tester.tap(find.text('Entendido'));
+      await tester.pumpAndSettle();
+
+      // Check Disclaimer text
       expect(find.textContaining('El precio de mercado se reporta oficialmente'), findsOneWidget);
     });
 

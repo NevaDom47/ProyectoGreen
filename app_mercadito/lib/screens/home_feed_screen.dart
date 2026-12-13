@@ -20,6 +20,7 @@ import '../services/user_session.dart';
 import '../services/reports_service.dart';
 import '../services/notification_service.dart';
 import '../services/sound_service.dart';
+import '../services/market_prices_service.dart';
 import '../utils/negotiation_chat_helper.dart';
 
 class HomeFeedScreen extends StatefulWidget {
@@ -3522,65 +3523,35 @@ class MarketTickerWidget extends StatefulWidget {
 class _MarketTickerWidgetState extends State<MarketTickerWidget> {
   late final ScrollController _scrollController;
   Timer? _timer;
-
-  final items = [
-    {
-      'market': 'CEDA CDMX',
-      'name': 'Maíz Blanco',
-      'price': '\$320.50',
-      'change': '+2.1%',
-      'up': true,
-    },
-    {
-      'market': 'Abastos MTY',
-      'name': 'Trigo Harinero',
-      'price': '\$285.20',
-      'change': '-0.5%',
-      'up': false,
-    },
-    {
-      'market': 'CEDA Puebla',
-      'name': 'Soya',
-      'price': '\$410.00',
-      'change': '+1.2%',
-      'up': true,
-    },
-    {
-      'market': 'Mercado GDL',
-      'name': 'Frijol Negro',
-      'price': '\$390.00',
-      'change': '+0.8%',
-      'up': true,
-    },
-    {
-      'market': 'CEDA CDMX',
-      'name': 'Sorgo',
-      'price': '\$185.30',
-      'change': '-1.2%',
-      'up': false,
-    },
-    {
-      'market': 'San Juan',
-      'name': 'Garbanzo',
-      'price': '\$450.00',
-      'change': '+3.5%',
-      'up': true,
-    },
-  ];
+  List<MarketTickerEntry> _entries = const [];
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    _rebuildEntries();
+    MarketPricesService.instance.snapshotNotifier.addListener(_onSnapshotChanged);
+    if (!MarketPricesService.instance.getCachedSnapshot().meta.isRemote) {
+      MarketPricesService.instance.refreshPrices();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startMarquee();
     });
   }
 
+  void _onSnapshotChanged() {
+    if (!mounted) return;
+    setState(_rebuildEntries);
+  }
+
+  void _rebuildEntries() {
+    _entries = MarketPricesService.instance.buildRandomDailyTickerEntries();
+  }
+
   void _startMarquee() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(milliseconds: 20), (timer) {
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients && _entries.isNotEmpty) {
         _scrollController.jumpTo(_scrollController.offset + 1.0);
       }
     });
@@ -3588,15 +3559,31 @@ class _MarketTickerWidgetState extends State<MarketTickerWidget> {
 
   @override
   void dispose() {
+    MarketPricesService.instance.snapshotNotifier.removeListener(_onSnapshotChanged);
     _timer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
 
+  String _formatTickerPrice(double price) {
+    final fixed = price.toStringAsFixed(2);
+    if (fixed.endsWith('.00')) {
+      return 'RD\$${price.toStringAsFixed(0)}';
+    }
+    if (fixed.endsWith('0')) {
+      return 'RD\$${price.toStringAsFixed(1)}';
+    }
+    return 'RD\$$fixed';
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_entries.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return SizedBox(
-      height: 104,
+      height: 106,
       child: NotificationListener<ScrollNotification>(
         onNotification: (ScrollNotification notification) {
           if (notification is ScrollStartNotification &&
@@ -3612,77 +3599,163 @@ class _MarketTickerWidgetState extends State<MarketTickerWidget> {
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
           itemBuilder: (context, index) {
-            final item = items[index % items.length];
-            final isUp = item['up'] as bool;
+            final entry = _entries[index % _entries.length];
+            final isUp = entry.variationPct > 0;
+            final isDown = entry.variationPct < 0;
             final changeColor = isUp
                 ? (widget.isDark ? const Color(0xFF34D399) : Colors.green)
-                : (widget.isDark ? const Color(0xFFEF4444) : Colors.red);
-            return Container(
-              width: 140,
-              margin: const EdgeInsets.only(left: 16, right: 0),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: widget.isDark ? const Color(0xFF14181F) : widget.surfaceColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: widget.isDark ? const Color(0xFF262D38) : Colors.grey[200]!,
-                  width: 1,
+                : (isDown
+                    ? (widget.isDark ? const Color(0xFFEF4444) : Colors.red)
+                    : (widget.isDark
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF697177)));
+            final changePrefix = isUp ? '+' : '';
+            final changeLabel =
+                '$changePrefix${entry.variationPct.toStringAsFixed(1)}%';
+            final modeColor = entry.isWholesale
+                ? (widget.isDark
+                    ? const Color(0xFF7DD3FC)
+                    : const Color(0xFF0369A1))
+                : (widget.isDark
+                    ? const Color(0xFF34D399)
+                    : const Color(0xFF016042));
+
+            return GestureDetector(
+              onTap: () {
+                if (GoRouter.maybeOf(context) != null) {
+                  context.push(
+                    '/market-price-detail',
+                    extra: {
+                      'item': entry.itemMap,
+                      'product': entry.productMap,
+                      'isWholesale': entry.isWholesale,
+                    },
+                  );
+                }
+              },
+              child: Container(
+                width: 210,
+                margin: const EdgeInsets.only(left: 16, right: 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    (item['name'] as String),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: widget.isDark
-                          ? const Color(0xFFF3F4F6)
-                          : Theme.of(context).colorScheme.primary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                decoration: BoxDecoration(
+                  color: widget.isDark
+                      ? const Color(0xFF14181F)
+                      : widget.surfaceColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: widget.isDark
+                        ? const Color(0xFF262D38)
+                        : Colors.grey[200]!,
+                    width: 1,
                   ),
-                  Text(
-                    (item['market'] as String).toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: widget.isDark ? const Color(0xFF9CA3AF) : Colors.grey,
-                      letterSpacing: 0.5,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.productName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: widget.isDark
+                                  ? const Color(0xFFF3F4F6)
+                                  : Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          entry.saleModeLabel,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
+                            color: modeColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item['price'] as String,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: widget.isDark ? const Color(0xFFF3F4F6) : Colors.black,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        isUp ? Icons.trending_up : Icons.trending_down,
-                        size: 12,
-                        color: changeColor,
+                    const SizedBox(height: 1),
+                    Text(
+                      entry.marketName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: widget.isDark
+                            ? const Color(0xFF9CA3AF)
+                            : Colors.grey[600],
+                        letterSpacing: 0.3,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        item['change'] as String,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            _formatTickerPrice(entry.price),
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.bold,
+                              color: widget.isDark
+                                  ? const Color(0xFFF3F4F6)
+                                  : Colors.black,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            entry.unit.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: widget.isDark
+                                  ? const Color(0xFF9CA3AF)
+                                  : Colors.grey[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          isUp
+                              ? Icons.trending_up
+                              : (isDown
+                                  ? Icons.trending_down
+                                  : Icons.horizontal_rule),
+                          size: 12,
                           color: changeColor,
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 4),
+                        Text(
+                          changeLabel,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: changeColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             );
           },

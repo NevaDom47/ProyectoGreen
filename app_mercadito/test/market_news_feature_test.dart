@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app_mercadito/models/market_price_model.dart';
+import 'package:app_mercadito/screens/home_feed_screen.dart';
 import 'package:app_mercadito/screens/market_analysis_screen.dart';
 import 'package:app_mercadito/screens/market_price_detail_screen.dart';
 import 'package:app_mercadito/services/market_news_service.dart';
@@ -102,14 +104,30 @@ void main() {
       expect(find.text('Noticias'), findsOneWidget);
       expect(find.text('Tendencias'), findsNothing);
 
-      // Verify official source banner & RD$ currency + real wholesale switch
-      expect(find.textContaining('Ministerio de Agricultura RD'), findsOneWidget);
+      // Verify official source metadata (icon + text without badge container) & RD$ currency + real wholesale switch
+      final sourceTextFinder = find.textContaining('Ministerio de Agricultura RD');
+      expect(sourceTextFinder, findsOneWidget);
+      expect(find.byIcon(Icons.verified_outlined), findsOneWidget);
+      final sourceContainers = tester.widgetList<Container>(
+        find.ancestor(
+          of: sourceTextFinder,
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        sourceContainers.any((c) => c.decoration is BoxDecoration),
+        isFalse,
+      );
+      expect(find.text('DETALLE'), findsNothing);
+      expect(find.text('SOLO DETALLE'), findsNothing);
       expect(find.textContaining('RD\$ '), findsWidgets);
       expect(find.text('Arroz'), findsWidgets);
 
       await tester.tap(find.text('Al por Mayor'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Saco/100 lb'), findsWidgets);
+      expect(find.text('MAYOR'), findsNothing);
+      expect(find.text('SOLO MAYOR'), findsNothing);
     });
 
     testWidgets('Tapping Noticias tab renders Search, Filters, and 5 Dominican News Sources without Tendencias impact box', (tester) async {
@@ -208,7 +226,7 @@ void main() {
       expect(find.text('Leer fuente original'), findsWidgets);
     });
 
-    testWidgets('MarketPriceDetailScreen displays 7 RD markets and Sin reporte for null values', (tester) async {
+    testWidgets('MarketPriceDetailScreen displays 7 RD markets, dropdown defaulted to Mercado Nuevo, and collapsible Min/Avg/Max stats', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(() {
@@ -231,9 +249,68 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Mercado Nuevo'), findsOneWidget);
+      // Dropdown defaults to Mercado Nuevo (index 0)
+      final dropdown = tester.widget<DropdownButton<int>>(
+        find.byKey(const Key('market_selector_dropdown')),
+      );
+      expect(dropdown.value, 0);
+      expect(find.text('Mercado Nuevo'), findsWidgets);
       expect(find.text('CONAPROPE'), findsWidgets);
       expect(find.text('Sin reporte'), findsWidgets);
+
+      // Disclaimer info banner has icon + text without badge container decoration
+      final disclaimerFinder = find.textContaining('El precio de mercado se reporta oficialmente');
+      expect(disclaimerFinder, findsOneWidget);
+      final disclaimerCardContainers = tester.widgetList<Container>(
+        find.ancestor(
+          of: disclaimerFinder,
+          matching: find.byType(Container),
+        ),
+      );
+      // Only outer chart card & scaffold containers sit above, no dedicated badge box directly wrapping the disclaimer row
+      expect(
+        disclaimerCardContainers.where((c) => c.padding == const EdgeInsets.all(12)).isEmpty,
+        isTrue,
+      );
+
+      // Stats start collapsed: only MÍNIMO, PROMEDIO, MÁXIMO titles visible
+      expect(find.text('MÍNIMO'), findsOneWidget);
+      expect(find.text('PROMEDIO'), findsOneWidget);
+      expect(find.text('MÁXIMO'), findsOneWidget);
+      expect(find.text('Mínimo del Mes'), findsNothing);
+      expect(find.text('Promedio del Mes'), findsNothing);
+      expect(find.text('Más alto del mes'), findsNothing);
+
+      // Tap MÍNIMO card to expand it and reveal price + "Mínimo del Mes"
+      await tester.tap(find.byKey(const Key('stat_card_0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mínimo del Mes'), findsOneWidget);
+      final expandedContainer = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.byKey(const Key('stat_card_0')),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      expect((expandedContainer.decoration as BoxDecoration).color, Colors.white);
+
+      // Tap "Mínimo del Mes" text/icon to open the concept description bottom sheet
+      await tester.tap(find.byKey(const Key('stat_concept_info_0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Precio Mínimo del Mes'), findsOneWidget);
+      expect(find.textContaining('valor más bajo registrado'), findsOneWidget);
+
+      await tester.tap(find.text('Entendido'));
+      await tester.pumpAndSettle();
+
+      // Switch market via dropdown to Los Mina
+      await tester.tap(find.byKey(const Key('market_selector_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Los Mina').last);
+      await tester.pumpAndSettle();
+      final updatedDropdown = tester.widget<DropdownButton<int>>(
+        find.byKey(const Key('market_selector_dropdown')),
+      );
+      expect(updatedDropdown.value, 2);
       expect(tester.takeException(), isNull);
     });
 
@@ -255,6 +332,92 @@ void main() {
 
       expect(find.text('Crop Item 1'), findsWidgets);
       expect(find.text('Crop Item 2'), findsWidgets);
+    });
+
+    test('buildRandomDailyTickerEntries returns randomized daily entries across markets and channels', () {
+      final entriesA = MarketPricesService.instance.buildRandomDailyTickerEntries(
+        random: math.Random(1),
+      );
+      final entriesB = MarketPricesService.instance.buildRandomDailyTickerEntries(
+        random: math.Random(2),
+      );
+
+      expect(entriesA.isNotEmpty, isTrue);
+      expect(entriesA.every((e) => e.price > 0), isTrue);
+      expect(entriesA.any((e) => !e.isWholesale && e.saleModeLabel == 'Al Detalle'), isTrue);
+      expect(entriesA.any((e) => e.isWholesale && e.saleModeLabel == 'Por Mayor'), isTrue);
+
+      final markets = entriesA.map((e) => e.marketName).toSet();
+      expect(markets, containsAll(['Mercado Nuevo', 'CONAPROPE', 'Los Mina']));
+
+      // Randomized order differs with different seeds
+      final firstFiveA = entriesA.take(5).map((e) => '${e.productName}|${e.marketName}|${e.isWholesale}').toList();
+      final firstFiveB = entriesB.take(5).map((e) => '${e.productName}|${e.marketName}|${e.isWholesale}').toList();
+      expect(firstFiveA, isNot(equals(firstFiveB)));
+    });
+
+    testWidgets('MarketTickerWidget renders live RD market prices with sale mode label and truncates long names safely', (tester) async {
+      final previousSnapshot = MarketPricesService.instance.getCachedSnapshot();
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        MarketPricesService.instance.snapshotNotifier.value = previousSnapshot;
+      });
+
+      const customSnapshot = MarketPriceSnapshot(
+        meta: MarketPriceReportMeta(
+          reportDate: '2026-12-05',
+          usdExchangeRate: 60.53,
+          isRemote: true,
+        ),
+        groups: [
+          MarketPriceGroup(
+            id: 'guineos',
+            name: 'Guineos',
+            category: 'Musáceas',
+            variants: [
+              MarketPriceVariant(
+                id: 'g-1',
+                code: 'MA-GUI-01',
+                parentGroup: 'Guineos',
+                name: 'Guineos Negros Carmesí de Pedro Brand Extra Calidad',
+                category: 'Musáceas',
+                retailUnit: 'lb',
+                wholesaleUnit: 'lb',
+                retailVariationPct: 1.4,
+                wholesaleVariationPct: -1.2,
+                retailMarketPrices: {'Los Mina': 18.0},
+                wholesaleMarketPrices: {'Mercado Nuevo': 25.5},
+              ),
+            ],
+          ),
+        ],
+      );
+      MarketPricesService.instance.snapshotNotifier.value = customSnapshot;
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: MarketTickerWidget(
+              surfaceColor: Colors.white,
+              isDark: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('CEDA CDMX'), findsNothing);
+      expect(find.text('Sorgo'), findsNothing);
+      expect(find.textContaining('Guineos Negros Carmesí'), findsWidgets);
+      expect(find.text('Por Mayor'), findsWidgets);
+      expect(find.text('Mercado Nuevo'), findsWidgets);
+      expect(find.text('RD\$25.5'), findsWidgets);
+      expect(find.text('LB'), findsWidgets);
+      expect(find.text('-1.2%'), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
   });
 }

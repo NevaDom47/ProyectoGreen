@@ -229,16 +229,6 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     'Supermercados',
   ];
 
-  static const _marketShortNames = [
-    'Merc. Nuevo',
-    'CONAPROPE',
-    'Los Mina',
-    'V. Consuelo',
-    'Cristo Rey',
-    'MERCADOM',
-    'Supermercados',
-  ];
-
   static const _marketColors = [
     Color(0xFF065F46), // Mercado Nuevo
     Color(0xFF00415F), // CONAPROPE
@@ -253,7 +243,8 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
 
   // --- State ---
   _RangeFilter _selectedRange = _RangeFilter.day;
-  int _selectedMarketIndex = 0;
+  int _selectedMarketIndex = 0; // Default: Mercado Nuevo
+  int? _expandedStatIndex; // null = todos colapsados/solapados; 0=Mín, 1=Prom, 2=Máx
   double? _touchXNorm;
   int? _touchedPointIndex;
   DateTime _selectedDay = DateTime.now();
@@ -287,7 +278,6 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
         double.tryParse(widget.item['price']?.toString() ?? '20') ?? 20.0;
     _realMarketPrices = _extractRealMarketPrices();
     _allData = _generateAllData();
-    _selectFirstAvailableMarket();
 
     // Header fade+slide
     _headerAnimController = AnimationController(
@@ -334,17 +324,6 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
       parsed[k.toString()] = (numVal != null && numVal > 0) ? numVal : null;
     });
     return parsed;
-  }
-
-  void _selectFirstAvailableMarket() {
-    if (!_hasRealMarketData) return;
-    for (int i = 0; i < _marketFullNames.length; i++) {
-      final p = _realMarketPrices[_marketFullNames[i]];
-      if (p != null && p > 0) {
-        _selectedMarketIndex = i;
-        return;
-      }
-    }
   }
 
   Future<void> _loadRemoteHistory() async {
@@ -427,7 +406,8 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
       _allData[_marketFullNames[_selectedMarketIndex]]![_selectedRange] ??
       const [];
 
-  Color get _selectedMarketColor {
+  Color _marketColorAt(int index) {
+    final idx = index.clamp(0, _marketColors.length - 1);
     if (_isDark) {
       const darkColors = [
         Color(0xFF80C652),
@@ -438,10 +418,12 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
         Color(0xFF34D399),
         Color(0xFFA78BFA),
       ];
-      return darkColors[_selectedMarketIndex.clamp(0, darkColors.length - 1)];
+      return darkColors[idx];
     }
-    return _marketColors[_selectedMarketIndex.clamp(0, _marketColors.length - 1)];
+    return _marketColors[idx];
   }
+
+  Color get _selectedMarketColor => _marketColorAt(_selectedMarketIndex);
 
   double? _getMarketDisplayPrice(int i) {
     final marketName = _marketFullNames[i];
@@ -1151,8 +1133,8 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
             _buildRangeFilterRow(),
             const SizedBox(height: 12),
 
-            // ----- Market selector chips -----
-            _buildMarketSelectorRow(),
+            // ----- Market selector dropdown (default: Mercado Nuevo) -----
+            _buildMarketSelectorDropdown(),
             const SizedBox(height: 16),
 
             // ----- Chart area or Day Detail View -----
@@ -1415,29 +1397,32 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
               const SizedBox(height: 8),
 
               // Value & Unit display
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    value,
-                    style: GoogleFonts.manrope(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      color: color,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      value,
+                      style: GoogleFonts.manrope(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '/ $unit',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: _onSurfaceVariant,
+                    const SizedBox(width: 4),
+                    Text(
+                      '/ $unit',
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: _onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (market != null && market.isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -1674,165 +1659,224 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
         widget.product['unit'] as String? ??
         'lb';
 
-    Widget buildStatCard({
-      required String title,
-      required String value,
-      required String subtitle,
-      required Color color,
-      required IconData icon,
-      required VoidCallback onTap,
-    }) {
-      return Expanded(
-        child: Material(
-          color: _surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _outlineVariant.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: _onSurfaceVariant,
-                          ),
+    final items = [
+      (
+        title: 'MÍNIMO',
+        value: '$_currencySymbol${minPrice.toStringAsFixed(2)}',
+        subtitle: 'Mínimo del Mes',
+        color: _isDark ? const Color(0xFF80C652) : const Color(0xFF065F46),
+        icon: Icons.arrow_downward_rounded,
+        sheetTitle: 'Precio Mínimo del Mes',
+        sheetColor: _isDark ? const Color(0xFF80C652) : const Color(0xFF065F46),
+        description:
+            'Es el valor más bajo registrado en el mes actual para $selectedMarket. Te permite visualizar la oferta más económica en este mercado.',
+      ),
+      (
+        title: 'PROMEDIO',
+        value: '$_currencySymbol${avgPrice.toStringAsFixed(2)}',
+        subtitle: 'Promedio del Mes',
+        color: _onSurface,
+        icon: Icons.functions_rounded,
+        sheetTitle: 'Precio Promedio del Mes',
+        sheetColor: _primaryContainer,
+        description:
+            'Es la media calculada entre los valores de cada día del mes actual para $selectedMarket. Sirve como referencia del costo habitual en este mercado.',
+      ),
+      (
+        title: 'MÁXIMO',
+        value: '$_currencySymbol${maxPrice.toStringAsFixed(2)}',
+        subtitle: 'Más alto del mes',
+        color: _error,
+        icon: Icons.arrow_upward_rounded,
+        sheetTitle: 'Precio Máximo del Mes',
+        sheetColor: _error,
+        description:
+            'Es el valor más alto registrado en el mes actual para $selectedMarket. Indica el precio máximo alcanzado en este mercado.',
+      ),
+    ];
+
+    return Column(
+      children: List.generate(items.length, (i) {
+        final item = items[i];
+        final isExpanded = _expandedStatIndex == i;
+        final isLast = i == items.length - 1;
+        // Medio solapados cuando están colapsados; al expandirse se separa limpiamente.
+        final double heightFactor = (isExpanded || isLast) ? 1.0 : 0.78;
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: isExpanded && !isLast ? 8.0 : 0.0),
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: heightFactor,
+            child: Material(
+              color: _surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                key: Key('stat_card_$i'),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _expandedStatIndex = isExpanded ? null : i;
+                  });
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  width: double.infinity,
+                  padding: EdgeInsets.fromLTRB(
+                    14,
+                    12,
+                    14,
+                    isExpanded ? 14 : 18,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isExpanded
+                          ? item.color.withValues(alpha: _isDark ? 0.55 : 0.45)
+                          : _outlineVariant.withValues(
+                              alpha: _isDark ? 0.65 : 0.45,
+                            ),
+                      width: isExpanded ? 1.2 : 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: _isDark ? 0.24 : 0.05,
                         ),
+                        blurRadius: 8,
+                        offset: const Offset(0, -1),
                       ),
-                      const SizedBox(width: 2),
-                      Icon(icon, size: 12, color: color),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      value,
-                      style: GoogleFonts.manrope(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: color,
-                      ),
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(item.icon, size: 15, color: item.color),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.5,
+                                  color: isExpanded
+                                      ? item.color
+                                      : _onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              isExpanded
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: _onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                        if (isExpanded) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    item.value,
+                                    style: GoogleFonts.manrope(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: item.color,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '/ $unit',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: _onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          InkWell(
+                            key: Key('stat_concept_info_$i'),
+                            onTap: () => _showConceptDetailBottomSheet(
+                              title: item.sheetTitle,
+                              value: item.value,
+                              unit: unit,
+                              description: item.description,
+                              market: selectedMarket,
+                              color: item.sheetColor,
+                              icon: item.icon,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      item.subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: _onSurfaceVariant,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: _onSurfaceVariant
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 15,
+                                    color: item.color,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          subtitle,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: _onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 11,
-                        color: _onSurfaceVariant.withValues(alpha: 0.6),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-    }
-
-    return Row(
-      children: [
-        // Min Card
-        buildStatCard(
-          title: 'MÍNIMO',
-          value: '$_currencySymbol${minPrice.toStringAsFixed(2)}',
-          subtitle: 'Mínimo del Mes',
-          color: _isDark ? const Color(0xFF80C652) : const Color(0xFF065F46),
-          icon: Icons.arrow_downward_rounded,
-          onTap: () => _showConceptDetailBottomSheet(
-            title: 'Precio Mínimo del Mes',
-            value: '$_currencySymbol${minPrice.toStringAsFixed(2)}',
-            unit: unit,
-            description:
-                'Es el valor más bajo registrado en el mes actual para $selectedMarket. Te permite visualizar la oferta más económica en este mercado.',
-            market: selectedMarket,
-            color: _isDark ? const Color(0xFF80C652) : const Color(0xFF065F46),
-            icon: Icons.arrow_downward_rounded,
-          ),
-        ),
-        const SizedBox(width: 8),
-
-        // Avg Card
-        buildStatCard(
-          title: 'PROMEDIO',
-          value: '$_currencySymbol${avgPrice.toStringAsFixed(2)}',
-          subtitle: 'Promedio del Mes',
-          color: _onSurface,
-          icon: Icons.functions_rounded,
-          onTap: () => _showConceptDetailBottomSheet(
-            title: 'Precio Promedio del Mes',
-            value: '$_currencySymbol${avgPrice.toStringAsFixed(2)}',
-            unit: unit,
-            description:
-                'Es la media calculada entre los valores de cada día del mes actual para $selectedMarket. Sirve como referencia del costo habitual en este mercado.',
-            market: selectedMarket,
-            color: _primaryContainer,
-            icon: Icons.functions_rounded,
-          ),
-        ),
-        const SizedBox(width: 8),
-
-        // Max Card
-        buildStatCard(
-          title: 'MÁXIMO',
-          value: '$_currencySymbol${maxPrice.toStringAsFixed(2)}',
-          subtitle: 'Más alto del mes',
-          color: _error,
-          icon: Icons.arrow_upward_rounded,
-          onTap: () => _showConceptDetailBottomSheet(
-            title: 'Precio Máximo del Mes',
-            value: '$_currencySymbol${maxPrice.toStringAsFixed(2)}',
-            unit: unit,
-            description:
-                'Es el valor más alto registrado en el mes actual para $selectedMarket. Indica el precio máximo alcanzado en este mercado.',
-            market: selectedMarket,
-            color: _error,
-            icon: Icons.arrow_upward_rounded,
-          ),
-        ),
-      ],
+        );
+      }),
     );
   }
 
   Widget _buildDayInfoBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _isDark ? const Color(0xFF16251F) : const Color(0xFFF0F4FA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _outlineVariant.withValues(alpha: 0.3)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
       child: Row(
         children: [
           Icon(
@@ -2029,77 +2073,103 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen>
     );
   }
 
-  // Market selector chips
-  Widget _buildMarketSelectorRow() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: List.generate(_marketShortNames.length, (i) {
-          final isSelected = _selectedMarketIndex == i;
-          final color = _isDark
-              ? const [
-                  Color(0xFF80C652),
-                  Color(0xFF38BDF8),
-                  Color(0xFFFBBF24),
-                  Color(0xFF22D3EE),
-                  Color(0xFFF87171),
-                  Color(0xFF34D399),
-                  Color(0xFFA78BFA),
-                ][i]
-              : _marketColors[i];
-          return Padding(
-            padding: EdgeInsets.only(
-              right: i < _marketShortNames.length - 1 ? 8 : 0,
-            ),
-            child: GestureDetector(
-              onTap: () => _changeMarket(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? color.withValues(alpha: _isDark ? 0.25 : 0.14)
-                      : (_isDark ? const Color(0xFF16251F) : _surfaceVariant.withValues(alpha: 0.4)),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? color.withValues(alpha: _isDark ? 0.85 : 0.7)
-                        : (_isDark ? const Color(0xFF2A3D34) : _outlineVariant.withValues(alpha: 0.35)),
-                    width: isSelected ? 1.5 : 1,
+  // Market selector dropdown (default: Mercado Nuevo)
+  Widget _buildMarketSelectorDropdown() {
+    final selectedColor = _selectedMarketColor;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      decoration: BoxDecoration(
+        color: _isDark
+            ? const Color(0xFF16251F)
+            : _surfaceVariant.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _isDark
+              ? const Color(0xFF2A3D34)
+              : _outlineVariant.withValues(alpha: 0.6),
+          width: 1,
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          key: const Key('market_selector_dropdown'),
+          value: _selectedMarketIndex,
+          isExpanded: true,
+          dropdownColor: _surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(14),
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: _primary,
+          ),
+          selectedItemBuilder: (context) {
+            return List.generate(_marketFullNames.length, (i) {
+              final dotColor = _marketColorAt(i);
+              return Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: dotColor,
+                    ),
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _marketShortNames[i],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _marketFullNames[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: isSelected ? color : _onSurfaceVariant,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: selectedColor,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              );
+            });
+          },
+          items: List.generate(_marketFullNames.length, (i) {
+            final dotColor = _marketColorAt(i);
+            final isSelected = _selectedMarketIndex == i;
+            return DropdownMenuItem<int>(
+              value: i,
+              child: Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: dotColor,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _marketFullNames[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected ? dotColor : _onSurface,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          );
-        }),
+            );
+          }),
+          onChanged: (val) {
+            if (val != null) {
+              _changeMarket(val);
+            }
+          },
+        ),
       ),
     );
   }

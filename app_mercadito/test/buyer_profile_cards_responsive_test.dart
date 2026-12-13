@@ -6,6 +6,7 @@ import 'package:app_mercadito/services/user_session.dart';
 import 'package:app_mercadito/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class _TestHttpOverrides extends HttpOverrides {
   @override
@@ -71,6 +72,7 @@ void main() {
   late String? savedRole;
 
   setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
     HttpOverrides.global = _TestHttpOverrides();
   });
 
@@ -129,33 +131,36 @@ void main() {
           tester.view.devicePixelRatio = 1.0;
 
           for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-            await tester.pumpWidget(
-              MaterialApp(
-                theme: AppTheme.lightTheme,
-                darkTheme: AppTheme.darkTheme,
-                themeMode: mode,
-                home: Scaffold(
-                  body: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        InteractiveOrderCard(
-                          order: completedOrder,
-                          onProductTap: () {},
-                          onProviderTap: () {},
-                        ),
-                        const SizedBox(height: 12),
-                        InteractiveOrderCard(
-                          order: cancelledOrder,
-                          onProductTap: () {},
-                          onProviderTap: () {},
-                        ),
-                      ],
+            await tester.runAsync(() async {
+              await tester.pumpWidget(
+                MaterialApp(
+                  theme: AppTheme.lightTheme,
+                  darkTheme: AppTheme.darkTheme,
+                  themeMode: mode,
+                  home: Scaffold(
+                    body: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          InteractiveOrderCard(
+                            order: completedOrder,
+                            onProductTap: () {},
+                            onProviderTap: () {},
+                          ),
+                          const SizedBox(height: 12),
+                          InteractiveOrderCard(
+                            order: cancelledOrder,
+                            onProductTap: () {},
+                            onProviderTap: () {},
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
+              );
+              await GoogleFonts.pendingFonts();
+            });
             await tester.pumpAndSettle();
 
             expect(find.text('Precio Inicial'), findsOneWidget);
@@ -279,6 +284,66 @@ void main() {
 
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
+      },
+    );
+
+    testWidgets(
+      'InteractiveOrderCard usa GoogleFonts PlusJakartaSans real y estado COMPLETADO/CANCELADO compacto',
+      (tester) async {
+        GoogleFonts.config.allowRuntimeFetching = false;
+
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      InteractiveOrderCard(
+                        order: completedOrder,
+                        onProductTap: () {},
+                        onProviderTap: () {},
+                      ),
+                      const SizedBox(height: 12),
+                      InteractiveOrderCard(
+                        order: cancelledOrder,
+                        onProductTap: () {},
+                        onProviderTap: () {},
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await GoogleFonts.pendingFonts();
+        });
+        await tester.pumpAndSettle();
+
+        final completedText = tester.widget<Text>(find.text('COMPLETADO'));
+        final cancelledText = tester.widget<Text>(find.text('CANCELADO'));
+        final titleText = tester.widget<Text>(
+          find.text('Miel de Abeja Orgánica (1L)'),
+        );
+
+        expect(completedText.style?.fontSize, 8.5);
+        expect(cancelledText.style?.fontSize, 8.5);
+        expect(
+          completedText.style?.fontFamily,
+          contains('PlusJakartaSans'),
+        );
+        expect(
+          cancelledText.style?.fontFamily,
+          contains('PlusJakartaSans'),
+        );
+        expect(
+          titleText.style?.fontFamily,
+          contains('PlusJakartaSans'),
+        );
+        expect(completedText.style?.fontFamily, isNot('Plus Jakarta Sans'));
+        expect(tester.takeException(), isNull);
       },
     );
   });

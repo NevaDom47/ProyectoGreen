@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../models/auth_user_profile.dart';
+import '../services/auth_service.dart';
 import '../services/sound_service.dart';
 import '../services/user_session.dart';
+import '../theme/app_theme.dart';
 import '../utils/registration_validator.dart';
 import '../widgets/animated_error_field.dart';
 import '../widgets/bouncing_button.dart';
@@ -22,6 +25,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   RegistrationMethod _selectedMethod = RegistrationMethod.email;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isSubmitting = false;
 
   String? _credentialError;
   String? _passwordError;
@@ -45,7 +49,165 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
   }
 
-  void _handleRegister() {
+  void _showErrorSnackBar(String message) {
+    SoundService.playError();
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.functionalError,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showRecoveryCodeDialog(String recoveryCode) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = AppTheme.getPrimaryColor(context);
+    final surfaceColor = AppTheme.getCardColor(context);
+    final textColor = AppTheme.getTextColor(context);
+    final subtextColor = AppTheme.getSecondaryTextColor(context);
+    bool copied = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              key: const Key('username_recovery_code_dialog'),
+              backgroundColor: surfaceColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: AppTheme.getBorderColor(context)),
+              ),
+              title: Row(
+                children: [
+                  Icon(Icons.shield_outlined, color: primaryColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Guarda tu código de recuperación',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Como te registraste sin correo electrónico, este código único es la única forma de recuperar tu contraseña si la olvidas:',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: subtextColor,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: primaryColor.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: SelectableText(
+                            recoveryCode,
+                            key: const Key('username_recovery_code_value'),
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.4,
+                              color: primaryColor,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('copy_recovery_code_button'),
+                          tooltip: 'Copiar código',
+                          icon: Icon(
+                            copied ? Icons.check_rounded : Icons.copy_rounded,
+                            color: primaryColor,
+                          ),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: recoveryCode),
+                            );
+                            setDialogState(() => copied = true);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (copied) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Código copiado al portapapeles.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    key: const Key('confirm_saved_recovery_code_button'),
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor:
+                          isDark ? AppTheme.darkOnPrimary : Colors.white,
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Ya guardé mi código, continuar',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _navigatePostRegistration() {
+    if (UserSession.isFirstTimeUser) {
+      context.go('/welcome');
+    } else if (!UserSession.hasRole) {
+      context.go('/select-role');
+    } else {
+      context.go('/home');
+    }
+  }
+
+  Future<void> _handleRegister() async {
+    if (_isSubmitting) return;
     final rawCredential = _credentialController.text;
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
@@ -66,28 +228,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (_selectedMethod == RegistrationMethod.email) {
-      final email = rawCredential.trim();
-      UserSession.email = email;
-      UserSession.username = null;
-      UserSession.fullName = email.split('@').first;
-      UserSession.isEmailVerified = false;
-
-      // Navigate to email verification screen
-      context.push('/verify-registration-email', extra: email);
-    } else {
-      final username = rawCredential.trim();
-      UserSession.username = username;
-      UserSession.email = null;
-      UserSession.fullName = username;
-      UserSession.isEmailVerified = false;
-
-      if (UserSession.isFirstTimeUser) {
-        context.go('/welcome');
-      } else if (!UserSession.hasRole) {
-        context.go('/select-role');
+    setState(() => _isSubmitting = true);
+    try {
+      if (_selectedMethod == RegistrationMethod.email) {
+        final email = rawCredential.trim();
+        final result = await AuthService.instance.signUpWithEmail(
+          email: email,
+          password: password,
+        );
+        if (!mounted) return;
+        if (result.requiresEmailVerification) {
+          context.push('/verify-registration-email', extra: result.email);
+        } else {
+          _navigatePostRegistration();
+        }
       } else {
-        context.go('/home');
+        final username = rawCredential.trim();
+        final result = await AuthService.instance.registerWithUsername(
+          username: username,
+          password: password,
+        );
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        await _showRecoveryCodeDialog(result.recoveryCode);
+        if (!mounted) return;
+        _navigatePostRegistration();
+      }
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      if (e.code == AppAuthErrorCode.emailAlreadyRegistered ||
+          e.code == AppAuthErrorCode.usernameAlreadyRegistered) {
+        SoundService.playError();
+        setState(() => _credentialError = e.message);
+      } else if (e.code == AppAuthErrorCode.weakPassword) {
+        SoundService.playError();
+        setState(() => _passwordError = e.message);
+      } else {
+        _showErrorSnackBar(e.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showErrorSnackBar(
+        'No se pudo completar el registro en este momento. Inténtalo de nuevo.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
       }
     }
   }
@@ -332,7 +518,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         
                         // Submit Button with Bouncing micro-animation (#10B981 con texto #06281E SemiBold)
                         BouncingButton(
-                          onTap: _handleRegister,
+                          onTap: _isSubmitting ? null : _handleRegister,
                           child: Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(vertical: 18),
@@ -350,22 +536,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'Crear cuenta',
-                                  style: TextStyle(
-                                    color: isDark ? const Color(0xFF06281E) : Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Icon(
-                                  Icons.arrow_forward,
-                                  color: isDark ? const Color(0xFF06281E) : Colors.white,
-                                  size: 22,
-                                ),
-                              ],
+                              children: _isSubmitting
+                                  ? [
+                                      SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                          color: isDark
+                                              ? const Color(0xFF06281E)
+                                              : Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        'Creando cuenta...',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? const Color(0xFF06281E)
+                                              : Colors.white,
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ]
+                                  : [
+                                      Text(
+                                        'Crear cuenta',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? const Color(0xFF06281E)
+                                              : Colors.white,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Icon(
+                                        Icons.arrow_forward,
+                                        color: isDark
+                                            ? const Color(0xFF06281E)
+                                            : Colors.white,
+                                        size: 22,
+                                      ),
+                                    ],
                             ),
                           ),
                         ),

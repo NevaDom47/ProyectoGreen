@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'router/app_router.dart';
+import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/in_app_notification_host.dart';
@@ -10,9 +11,10 @@ final ValueNotifier<ThemeMode> appThemeMode = ThemeController.themeMode;
 final ValueNotifier<AppThemePreference> appThemePreference = ThemeController.preference;
 final ValueNotifier<String> appLanguage = ValueNotifier('Spanish');
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
+  await AuthService.instance.initializeSupabase();
   ThemeController.init();
   runApp(const AppMercadito());
 }

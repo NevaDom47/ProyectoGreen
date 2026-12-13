@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../models/auth_user_profile.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
+import '../theme/app_theme.dart';
 import '../widgets/bouncing_button.dart';
 
 class RegisterEmailVerificationScreen extends StatefulWidget {
@@ -33,8 +36,11 @@ class _RegisterEmailVerificationScreenState
   String? _errorMessage;
   int _secondsRemaining = 45;
   Timer? _timer;
+  StreamSubscription<AuthUserProfile?>? _authSub;
   bool _canResend = false;
   bool _isVerifying = false;
+  bool _isResending = false;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -53,6 +59,13 @@ class _RegisterEmailVerificationScreenState
     );
 
     _startResendTimer();
+    _authSub = AuthService.instance.onSignedInProfile.listen((profile) {
+      if (!mounted || _hasNavigated || profile == null) return;
+      if (profile.isEmailVerified) {
+        AuthService.instance.applyProfileToSession(profile);
+        _completeEmailVerification();
+      }
+    });
   }
 
   void _startResendTimer() {
@@ -94,62 +107,63 @@ class _RegisterEmailVerificationScreenState
     }
   }
 
-  void _handleResend() {
-    if (!_canResend) return;
+  Future<void> _handleResend() async {
+    if (!_canResend || _isResending) return;
+
+    final targetEmail = (widget.email ?? UserSession.email ?? '').trim();
+    if (targetEmail.isEmpty) {
+      _triggerErrorShake('No se encontró el correo electrónico para reenviar el código.');
+      return;
+    }
 
     HapticFeedback.selectionClick();
-    _startResendTimer();
+    setState(() => _isResending = true);
     _clearError();
 
-    for (var c in _controllers) {
-      c.clear();
-    }
-    _focusNodes[0].requestFocus();
+    try {
+      await AuthService.instance.resendSignupConfirmation(email: targetEmail);
+      if (!mounted) return;
+      _startResendTimer();
+      for (var c in _controllers) {
+        c.clear();
+      }
+      _focusNodes[0].requestFocus();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: const [
-            Icon(Icons.mark_email_read_rounded, color: Colors.white),
-            SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Nuevo código de verificación enviado a tu correo.',
-                style: TextStyle(fontWeight: FontWeight.w600),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: const [
+              Icon(Icons.mark_email_read_rounded, color: Colors.white),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Nuevo código de verificación enviado a tu correo.',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          backgroundColor: const Color(0xFF00462F),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 3),
         ),
-        backgroundColor: const Color(0xFF00462F),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 3),
-      ),
-    );
+      );
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      _triggerErrorShake(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _triggerErrorShake('No se pudo reenviar el correo de verificación.');
+    } finally {
+      if (mounted) setState(() => _isResending = false);
+    }
   }
 
-  void _verifyCode() {
-    _clearError();
-    final otpCode = _controllers.map((c) => c.text.trim()).join();
+  void _completeEmailVerification() {
+    if (_hasNavigated || !mounted) return;
+    _hasNavigated = true;
 
-    if (otpCode.length < 6) {
-      _triggerErrorShake('Por favor ingresa los 6 dígitos del código.');
-      return;
-    }
-
-    // Accepts 123456 or any 6-digit numeric code for full demo/testing flexibility
-    if (otpCode != '123456' && !RegExp(r'^\d{6}$').hasMatch(otpCode)) {
-      _triggerErrorShake('El código ingresado es incorrecto o ha expirado.');
-      return;
-    }
-
-    setState(() {
-      _isVerifying = true;
-    });
-
-    HapticFeedback.mediumImpact();
-
-    // Mark email as verified in user session
     UserSession.isEmailVerified = true;
     final registeredEmail = widget.email ?? UserSession.email;
     if (registeredEmail != null && registeredEmail.isNotEmpty) {
@@ -177,7 +191,6 @@ class _RegisterEmailVerificationScreenState
       ),
     );
 
-    // If first time user accessing the app, present Welcome Screen
     Future.delayed(const Duration(milliseconds: 350), () {
       if (!mounted) return;
       if (UserSession.isFirstTimeUser) {
@@ -190,8 +203,75 @@ class _RegisterEmailVerificationScreenState
     });
   }
 
+  Future<void> _verifyCode() async {
+    if (_isVerifying) return;
+    _clearError();
+    final otpCode = _controllers.map((c) => c.text.trim()).join();
+
+    if (otpCode.length < 6) {
+      _triggerErrorShake('Por favor ingresa los 6 dígitos del código.');
+      return;
+    }
+
+    if (!RegExp(r'^\d{6}$').hasMatch(otpCode)) {
+      _triggerErrorShake('El código ingresado es incorrecto o ha expirado.');
+      return;
+    }
+
+    final targetEmail = (widget.email ?? UserSession.email ?? '').trim();
+    if (targetEmail.isEmpty) {
+      _triggerErrorShake('No se encontró el correo electrónico a verificar.');
+      return;
+    }
+
+    setState(() {
+      _isVerifying = true;
+    });
+    HapticFeedback.mediumImpact();
+
+    try {
+      await AuthService.instance.verifySignupEmailOtp(
+        email: targetEmail,
+        token: otpCode,
+      );
+      if (!mounted) return;
+      _completeEmailVerification();
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
+      _triggerErrorShake(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
+      _triggerErrorShake('El código ingresado es incorrecto o ha expirado.');
+    }
+  }
+
+  Future<void> _checkLinkConfirmed() async {
+    if (_isVerifying) return;
+    setState(() => _isVerifying = true);
+    _clearError();
+    try {
+      final profile = await AuthService.instance.refreshProfileFromServer();
+      if (!mounted) return;
+      if (profile != null && profile.isEmailVerified) {
+        _completeEmailVerification();
+      } else {
+        setState(() => _isVerifying = false);
+        _triggerErrorShake(
+          'Tu correo aún aparece pendiente. Abre el enlace de confirmación o ingresa el código de 6 dígitos.',
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
+      _triggerErrorShake('No se pudo consultar el estado de verificación.');
+    }
+  }
+
   @override
   void dispose() {
+    _authSub?.cancel();
     _timer?.cancel();
     _shakeController.dispose();
     for (var c in _controllers) {
@@ -455,7 +535,7 @@ class _RegisterEmailVerificationScreenState
 
                   const SizedBox(height: 16),
 
-                  // Test code tip pill
+                  // Info tip pill
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
@@ -469,7 +549,7 @@ class _RegisterEmailVerificationScreenState
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            'Código de prueba para demostración: 123456',
+                            'Revisa tu bandeja o Spam. También puedes confirmar usando el enlace del correo.',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -481,7 +561,21 @@ class _RegisterEmailVerificationScreenState
                     ),
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    key: const Key('check_email_link_verified_button'),
+                    onPressed: _isVerifying ? null : _checkLinkConfirmed,
+                    child: Text(
+                      'Ya confirmé desde el enlace del correo',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.getPrimaryColor(context),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
 
                   // Verify Button
                   BouncingButton(

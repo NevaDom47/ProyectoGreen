@@ -69,6 +69,8 @@ class UserSession {
   }
 
   // Buyer Onboarding Details
+  static String? authUserId;
+  static String? authProvider;
   static String? fullName;
   static String? username;
   static String? email;
@@ -289,6 +291,8 @@ class UserSession {
   /// Resets the role back to null (for testing/logout purposes).
   static void clear() {
     selectedRole = null;
+    authUserId = null;
+    authProvider = null;
     fullName = null;
     username = null;
     email = null;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/legal_policies_data.dart';
+import '../services/auth_service.dart';
 import '../services/sound_service.dart';
 import '../services/user_session.dart';
 import '../theme/app_theme.dart';
@@ -33,9 +34,13 @@ class _LegalConsentScreenState extends State<LegalConsentScreen>
     super.dispose();
   }
 
-  void _handleReject() {
+  Future<void> _handleReject() async {
     SoundService.playButtonClick();
+    if (!context.canPop() && UserSession.authUserId != null) {
+      await AuthService.instance.signOut();
+    }
     UserSession.rejectLegalPolicies();
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop(false);
     } else {
@@ -43,13 +48,31 @@ class _LegalConsentScreenState extends State<LegalConsentScreen>
     }
   }
 
-  void _handleAccept() {
+  Future<void> _handleAccept() async {
     SoundService.playButtonClick();
     UserSession.acceptLegalPolicies();
     if (context.canPop()) {
       context.pop(true);
-    } else {
+      return;
+    }
+    if (UserSession.authUserId != null) {
+      try {
+        await AuthService.instance.persistLegalConsent();
+      } catch (_) {
+        // No bloquear la navegación si falla el guardado remoto transitoriamente.
+      }
+      if (!mounted) return;
+    }
+    if (!UserSession.hasRole) {
       context.go('/welcome');
+    } else if (UserSession.selectedRole == 'comprador' &&
+        !UserSession.isBuyerOnboarded) {
+      context.go('/buyer-onboarding');
+    } else if (UserSession.selectedRole == 'proveedor' &&
+        !UserSession.isProviderOnboarded) {
+      context.go('/provider-onboarding');
+    } else {
+      context.go('/home');
     }
   }
 

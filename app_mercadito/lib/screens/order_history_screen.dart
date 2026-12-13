@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../data/global_state.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
@@ -35,7 +36,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               Expanded(
                 child: Text(
                   'El producto "${order['title'] ?? 'seleccionado'}" no está disponible actualmente.',
-                  style: const TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 13),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 13),
                 ),
               ),
             ],
@@ -133,8 +134,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         ),
         title: Text(
           'Historial de Negociaciones',
-          style: TextStyle(
-            fontFamily: 'Plus Jakarta Sans',
+          style: GoogleFonts.plusJakartaSans(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             color: isDark ? Colors.white : const Color(0xFF016042),
@@ -205,13 +205,12 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Histórico de Negociaciones',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF181D1A),
+                            color: isDark ? Colors.white : const Color(0xFF181D1A),
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -220,8 +219,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                           buyerName != null
                               ? 'Compras y negociaciones de $buyerName.'
                               : 'Revisa tus compras y negociaciones pasadas.',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             color: isDark ? Colors.grey[400] : const Color(0xFF475569),
                           ),
@@ -274,20 +272,18 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                               color: const Color(0xFF016042).withValues(alpha: isDark ? 0.3 : 0.15),
                             ),
                             const SizedBox(height: 16),
-                            const Text(
+                            Text(
                               'No se encontraron negociaciones',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.grey,
                               ),
                             ),
                             const SizedBox(height: 6),
-                            const Text(
+                            Text(
                               'Prueba con otra búsqueda o filtro.',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12,
                                 color: Colors.grey,
                               ),
@@ -408,8 +404,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: isDark ? Colors.white : const Color(0xFF181D1A),
@@ -419,10 +414,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
           const SizedBox(height: 2),
           Text(
             label.toUpperCase(),
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 8,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
               letterSpacing: 0.5,
             ),
@@ -461,15 +455,13 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   _searchQuery = val;
                 });
               },
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 14,
                 color: isDark ? Colors.white : const Color(0xFF181D1A),
               ),
               decoration: InputDecoration(
                 hintText: 'Buscar por producto o proveedor...',
-                hintStyle: TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
+                hintStyle: GoogleFonts.plusJakartaSans(
                   color: isDark ? Colors.grey[500] : const Color(0xFF64748B),
                   fontSize: 13,
                 ),
@@ -545,10 +537,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               alignment: Alignment.center,
               child: Text(
                 status.toUpperCase(),
-                style: TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 10,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: isSelected ? activeText : inactiveText,
                   letterSpacing: 0.8,
                 ),
@@ -608,16 +599,15 @@ class InteractiveOrderCard extends StatelessWidget {
       key: ValueKey('order_status_inline_${isCompleted ? 'completed' : 'cancelled'}'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(badgeIcon, color: badgeText, size: 13),
-        const SizedBox(width: 4),
+        Icon(badgeIcon, color: badgeText, size: 11),
+        const SizedBox(width: 3),
         Text(
           badgeLabel,
-          style: TextStyle(
-            fontFamily: 'Plus Jakarta Sans',
-            fontSize: 10,
-            fontWeight: FontWeight.w900,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
             color: badgeText,
-            letterSpacing: 0.4,
+            letterSpacing: 0.3,
           ),
         ),
       ],
@@ -627,10 +617,9 @@ class InteractiveOrderCard extends StatelessWidget {
       metaText,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: 'Plus Jakarta Sans',
+      style: GoogleFonts.plusJakartaSans(
         fontSize: 9,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w800,
         color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
         letterSpacing: 0.8,
       ),
@@ -643,8 +632,7 @@ class InteractiveOrderCard extends StatelessWidget {
           isCompleted ? 'Precio Inicial' : 'PRECIO OFERTADO',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'Plus Jakarta Sans',
+          style: GoogleFonts.plusJakartaSans(
             fontSize: 9.5,
             fontWeight: FontWeight.w800,
             color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
@@ -656,8 +644,7 @@ class InteractiveOrderCard extends StatelessWidget {
           initialPrice,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'Plus Jakarta Sans',
+          style: GoogleFonts.plusJakartaSans(
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
@@ -677,10 +664,9 @@ class InteractiveOrderCard extends StatelessWidget {
             (isCompleted ? 'PRECIO FINAL NEGOCIADO' : 'MOTIVO').toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 8.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               color: isCompleted ? const Color(0xFF016042) : const Color(0xFFBA1A1A),
               letterSpacing: 0.5,
             ),
@@ -701,11 +687,10 @@ class InteractiveOrderCard extends StatelessWidget {
                     cancelReason,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFFBA1A1A),
+                      color: const Color(0xFFBA1A1A),
                     ),
                   ),
                 ),
@@ -734,10 +719,9 @@ class InteractiveOrderCard extends StatelessWidget {
                         finalPrice,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 15,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
                         ),
                       ),
@@ -747,8 +731,7 @@ class InteractiveOrderCard extends StatelessWidget {
                 if (totalPrice.isNotEmpty)
                   Text(
                     '(Total: $totalPrice)',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
@@ -861,8 +844,7 @@ class InteractiveOrderCard extends StatelessWidget {
                             onTap: onProductTap,
                             child: Text(
                               title,
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: isCompact ? 14 : 15,
                                 fontWeight: FontWeight.w800,
                                 color: isDark ? Colors.white : const Color(0xFF181D1A),
@@ -889,8 +871,7 @@ class InteractiveOrderCard extends StatelessWidget {
                                 Flexible(
                                   child: Text(
                                     seller,
-                                    style: TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: isDark ? const Color(0xFF67C83B) : const Color(0xFF016042),
@@ -922,8 +903,7 @@ class InteractiveOrderCard extends StatelessWidget {
                               ),
                               Text(
                                 'Cantidad negociada: ',
-                                style: TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
+                                style: GoogleFonts.plusJakartaSans(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w500,
                                   color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
@@ -931,8 +911,7 @@ class InteractiveOrderCard extends StatelessWidget {
                               ),
                               Text(
                                 quantityLabel,
-                                style: TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
+                                style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                   color: isDark ? Colors.white : const Color(0xFF181D1A),

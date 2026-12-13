@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import '../models/auth_user_profile.dart';
+import '../services/auth_service.dart';
+import '../services/sound_service.dart';
 import '../services/user_session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_error_field.dart';
@@ -21,24 +25,191 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isEmailLoginLoading = false;
+  bool _isGoogleLoading = false;
+  bool _isHandlingAuthCallback = false;
+  StreamSubscription<AuthUserProfile?>? _authProfileSub;
   String? _emailError;
   String? _passwordError;
 
   @override
+  void initState() {
+    super.initState();
+    _authProfileSub = AuthService.instance.onSignedInProfile.listen((profile) {
+      if (profile != null) {
+        _handleOAuthProfileCallback(profile);
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _authProfileSub?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
+  void _showErrorSnackBar(String message) {
+    SoundService.playError();
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.functionalError,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+  }
+
+  void _showInfoSnackBar(String message) {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.getPrimaryColor(context),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _ensureLegalConsentAndNavigate({
+    required bool isGoogleLogin,
+    AuthUserProfile? profile,
+  }) async {
+    if (!UserSession.hasAcceptedLegalPolicies &&
+        profile?.hasAcceptedTerms != true) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      final accepted = await context.push<bool>('/legal-consent');
+      if (!mounted) return false;
+      if (accepted != true || !UserSession.hasAcceptedLegalPolicies) {
+        await AuthService.instance.signOut();
+        UserSession.rejectLegalPolicies();
+        if (!mounted) return false;
+        _showErrorSnackBar(
+          'Debes aceptar los Términos y Condiciones y la Política de Privacidad para iniciar sesión.',
+        );
+        return false;
+      }
+      if (isGoogleLogin) {
+        try {
+          await AuthService.instance.persistLegalConsent();
+        } catch (_) {
+          // No bloquear la navegación si falla el guardado remoto transitoriamente.
+        }
+        if (!mounted) return false;
+      } else if (profile != null) {
+        try {
+          await AuthService.instance.persistLegalConsent();
+        } catch (_) {
+          // No bloquear la navegación si falla el guardado remoto transitoriamente.
+        }
+        if (!mounted) return false;
+      }
+    }
+
+    if (profile != null) {
+      AuthService.instance.applyProfileToSession(profile);
+    }
+
+    _navigateAfterAuth();
+    return true;
+  }
+
+  void _navigateAfterAuth() {
+    if (!UserSession.hasRole) {
+      context.go('/welcome');
+    } else if (UserSession.selectedRole == 'comprador' &&
+        !UserSession.isBuyerOnboarded) {
+      context.go('/buyer-onboarding');
+    } else if (UserSession.selectedRole == 'proveedor' &&
+        !UserSession.isProviderOnboarded) {
+      context.go('/provider-onboarding');
+    } else {
+      context.go('/home');
+    }
+  }
+
+  Future<void> _handleOAuthProfileCallback(AuthUserProfile profile) async {
+    if (!mounted || _isHandlingAuthCallback) return;
+    _isHandlingAuthCallback = true;
+    try {
+      AuthService.instance.applyProfileToSession(profile);
+      await _ensureLegalConsentAndNavigate(
+        isGoogleLogin: true,
+        profile: profile,
+      );
+    } finally {
+      _isHandlingAuthCallback = false;
+      if (mounted && _isGoogleLoading) {
+        setState(() => _isGoogleLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    if (_isGoogleLoading || _isHandlingAuthCallback) return;
+    setState(() => _isGoogleLoading = true);
+    try {
+      final result = await AuthService.instance.signInWithGoogle();
+      if (!mounted) return;
+
+      switch (result.status) {
+        case GoogleAuthStatus.cancelled:
+          return;
+        case GoogleAuthStatus.oauthBrowserLaunched:
+          _showInfoSnackBar(
+            'Completa el inicio de sesión con Google en el navegador para continuar.',
+          );
+          return;
+        case GoogleAuthStatus.authenticated:
+          final profile = result.profile;
+          if (profile == null) {
+            _showErrorSnackBar(
+              'No se pudo obtener la información de tu cuenta de Google.',
+            );
+            return;
+          }
+          _isHandlingAuthCallback = true;
+          try {
+            await _ensureLegalConsentAndNavigate(
+              isGoogleLogin: true,
+              profile: profile,
+            );
+          } finally {
+            _isHandlingAuthCallback = false;
+          }
+      }
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showErrorSnackBar(
+        'No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isGoogleLoading = false);
+      }
+    }
+  }
+
   Future<void> _handleLogin() async {
-    final email = _emailController.text.trim();
+    if (_isEmailLoginLoading || _isGoogleLoading) return;
+    final credential = _emailController.text.trim();
     final pass = _passwordController.text;
 
     String? newEmailError;
     String? newPassError;
 
-    if (email.isEmpty) {
+    if (credential.isEmpty) {
       newEmailError = 'Por favor ingresa tu correo electrónico o usuario.';
     }
 
@@ -54,46 +225,56 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    if (!UserSession.hasAcceptedLegalPolicies) {
-      ScaffoldMessenger.of(context).clearSnackBars();
-      final accepted = await context.push<bool>('/legal-consent');
+    setState(() => _isEmailLoginLoading = true);
+    try {
+      final isEmail = credential.contains('@');
+      final profile = isEmail
+          ? await AuthService.instance.signInWithEmail(
+              email: credential,
+              password: pass,
+            )
+          : await AuthService.instance.signInWithUsername(
+              username: credential,
+              password: pass,
+            );
       if (!mounted) return;
-      if (accepted != true || !UserSession.hasAcceptedLegalPolicies) {
-        UserSession.rejectLegalPolicies();
+
+      await _ensureLegalConsentAndNavigate(
+        isGoogleLogin: false,
+        profile: profile,
+      );
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      if (e.code == AppAuthErrorCode.emailNotConfirmed &&
+          credential.contains('@')) {
+        SoundService.playError();
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-              'Debes aceptar los Términos y Condiciones y la Política de Privacidad para iniciar sesión.',
-            ),
+            content: Text(e.message),
             backgroundColor: AppTheme.functionalError,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+            action: SnackBarAction(
+              label: 'Verificar',
+              textColor: Colors.white,
+              onPressed: () {
+                context.push('/verify-registration-email', extra: credential);
+              },
             ),
           ),
         );
-        return;
+      } else {
+        _showErrorSnackBar(e.message);
       }
-    }
-
-    if (email.contains('@')) {
-      UserSession.email ??= email;
-    } else {
-      UserSession.username ??= email;
-      UserSession.fullName ??= email;
-    }
-
-    // Navigate to welcome if user has no role defined yet
-    if (!UserSession.hasRole) {
-      context.go('/welcome');
-    } else if (UserSession.selectedRole == 'comprador' &&
-        !UserSession.isBuyerOnboarded) {
-      context.go('/buyer-onboarding');
-    } else if (UserSession.selectedRole == 'proveedor' &&
-        !UserSession.isProviderOnboarded) {
-      context.go('/provider-onboarding');
-    } else {
-      context.go('/home');
+    } catch (_) {
+      if (!mounted) return;
+      _showErrorSnackBar(
+        'No se pudo iniciar sesión en este momento. Inténtalo de nuevo.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isEmailLoginLoading = false);
+      }
     }
   }
 
@@ -294,12 +475,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
                               // Login Button (Responsive y Central con rebote táctil)
                               BouncingButton(
-                                onTap: _handleLogin,
+                                onTap:
+                                    _isEmailLoginLoading ? null : _handleLogin,
                                 child: SizedBox(
                                   width: double.infinity,
                                   height: 50,
                                   child: ElevatedButton(
-                                    onPressed: _handleLogin,
+                                    onPressed:
+                                        _isEmailLoginLoading ? null : _handleLogin,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: isDarkMode
                                           ? const Color(0xFF10B981)
@@ -321,7 +504,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                         letterSpacing: 0.3,
                                       ),
                                     ),
-                                    child: const Text('Iniciar Sesión'),
+                                    child: _isEmailLoginLoading
+                                        ? SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.3,
+                                              color: isDarkMode
+                                                  ? const Color(0xFF06281E)
+                                                  : Colors.white,
+                                            ),
+                                          )
+                                        : const Text('Iniciar Sesión'),
                                   ),
                                 ),
                               ),
@@ -362,12 +556,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
 
                           // Google Button
-                          InkWell(
-                            onTap: () {},
-                            borderRadius: BorderRadius.circular(16),
+                          BouncingButton(
+                            key: const Key('google_login_button'),
+                            onTap: _isGoogleLoading ? null : _handleGoogleLogin,
                             child: Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              constraints: const BoxConstraints(minHeight: 48),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 16,
+                              ),
                               decoration: BoxDecoration(
                                 color: isDarkMode
                                     ? const Color(0xFF1f2937)
@@ -381,26 +579,54 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  SvgPicture.string(
-                                    _googleLogoSvg,
-                                    key: const Key('google_login_logo_svg'),
-                                    height: 24,
-                                    width: 24,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Flexible(
-                                    child: Text(
-                                      'Iniciar con Google',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: isDarkMode
-                                            ? Colors.white
-                                            : Colors.black87,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
+                                  if (_isGoogleLoading) ...[
+                                    SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                              theme.colorScheme.primary,
+                                            ),
                                       ),
                                     ),
-                                  ),
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: Text(
+                                        'Conectando con Google...',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: isDarkMode
+                                              ? Colors.white
+                                              : Colors.black87,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ] else ...[
+                                    SvgPicture.string(
+                                      _googleLogoSvg,
+                                      key: const Key('google_login_logo_svg'),
+                                      height: 24,
+                                      width: 24,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: Text(
+                                        'Iniciar con Google',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: isDarkMode
+                                              ? Colors.white
+                                              : Colors.black87,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

@@ -704,8 +704,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
           const SizedBox(width: 4.5),
           Text(
             text,
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 10.5,
               fontWeight: FontWeight.bold,
               color: textColor,
@@ -1058,8 +1057,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
             flex: 5,
             child: Text(
               label,
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 11,
                 color: isDark ? Colors.grey[300] : Colors.grey[700],
               ),
@@ -1087,8 +1085,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
             width: 24,
             child: Text(
               score.toStringAsFixed(1),
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
                 color: isDark ? Colors.white70 : Colors.black87,
@@ -1155,8 +1152,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                   const Spacer(),
                   Text(
                     '($totalReviews)',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
                       fontWeight: FontWeight.bold,
@@ -1172,8 +1168,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                   child: Center(
                     child: Text(
                       'Aún no hay comentarios registrados para este comprador.',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         color: Colors.grey[500],
                       ),
@@ -1207,8 +1202,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                               child: (rev.authorAvatar == null || rev.authorAvatar!.isEmpty)
                                   ? Text(
                                       rev.authorName.isNotEmpty ? rev.authorName[0] : 'P',
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
+                                      style: GoogleFonts.plusJakartaSans(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: primaryGreen,
@@ -1227,8 +1221,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                                         child: Text(
                                           rev.authorName,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontFamily: 'Plus Jakarta Sans',
+                                          style: GoogleFonts.plusJakartaSans(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.bold,
                                             color: isDark ? Colors.white : Colors.black87,
@@ -1244,8 +1237,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     _formatReviewDate(rev.createdAt),
-                                    style: TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 10,
                                       color: isDark ? Colors.grey[400] : Colors.grey[500],
                                     ),
@@ -1267,11 +1259,10 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                                   const SizedBox(width: 2),
                                   Text(
                                     rev.averageScore.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
+                                    style: GoogleFonts.plusJakartaSans(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFFF2A439),
+                                      color: const Color(0xFFF2A439),
                                     ),
                                   ),
                                 ],
@@ -1284,8 +1275,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                         // Comentario en Plus Jakarta Sans
                         Text(
                           '“${rev.comment}”',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             color: isDark ? Colors.grey[300] : Colors.grey[800],
                             height: 1.4,
@@ -1312,8 +1302,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                               children: [
                                 Text(
                                   isExpanded ? 'Ocultar desglose' : 'Ver detalle de calificación',
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
+                                  style: GoogleFonts.plusJakartaSans(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: isDark ? const Color(0xFF67C83B) : primaryGreen,
@@ -1367,9 +1356,9 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                               }
                             : null,
                         icon: const Icon(Icons.chevron_left_rounded, size: 16),
-                        label: const Text(
+                        label: Text(
                           'Anterior',
-                          style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 11),
+                          style: GoogleFonts.plusJakartaSans(fontSize: 11),
                         ),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 32),
@@ -1385,8 +1374,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                       ),
                       Text(
                         'Página $clampedPage de $totalPages',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -1401,9 +1389,9 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                               }
                             : null,
                         icon: const Icon(Icons.chevron_right_rounded, size: 16),
-                        label: const Text(
+                        label: Text(
                           'Siguiente',
-                          style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 11),
+                          style: GoogleFonts.plusJakartaSans(fontSize: 11),
                         ),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 32),
@@ -1745,8 +1733,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
             Expanded(
               child: Text(
                 'Historial de negociaciones',
-                style: TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: isDark ? Colors.white : Colors.black87,
@@ -1758,8 +1745,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
               onTap: () => context.push('/order-history', extra: buyer),
               child: Text(
                 'Ver todo',
-                style: TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
@@ -1778,13 +1764,12 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
             }).toList();
 
             if (filteredOrders.isEmpty) {
-              return const SizedBox(
+              return SizedBox(
                 height: 60,
                 child: Center(
                   child: Text(
                     'No hay negociaciones realizadas aún.',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
+                    style: GoogleFonts.plusJakartaSans(
                       color: Colors.grey,
                       fontSize: 12,
                     ),
@@ -1885,8 +1870,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                         onTap: () => _navigateToProduct(context, order),
                         child: Text(
                           title,
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: isDark ? Colors.white : const Color(0xFF1E293B),
@@ -1900,16 +1884,15 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(statusIcon, size: 12, color: statusColor),
-                        const SizedBox(width: 4),
+                        Icon(statusIcon, size: 11, color: statusColor),
+                        const SizedBox(width: 3),
                         Text(
                           statusLabel,
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
                             color: statusColor,
-                            letterSpacing: 0.4,
+                            letterSpacing: 0.3,
                           ),
                         ),
                       ],
@@ -1931,8 +1914,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                       Flexible(
                         child: Text(
                           seller,
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
@@ -1957,8 +1939,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                     const SizedBox(width: 4),
                     Text(
                       date,
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
                       ),
@@ -1966,7 +1947,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                     const SizedBox(width: 8),
                     Text(
                       '•',
-                      style: TextStyle(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         color: isDark ? Colors.grey[600] : const Color(0xFF94A3B8),
                       ),
@@ -1975,8 +1956,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                     Expanded(
                       child: Text(
                         'Cant: $quantity $unit',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                           color: isDark ? Colors.grey[300] : const Color(0xFF475569),
@@ -1998,8 +1978,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                     children: [
                       Text(
                         unitPrice.contains('/') ? unitPrice : '$unitPrice / $unit',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
@@ -2010,16 +1989,14 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                           children: [
                             TextSpan(
                               text: 'Total: ',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
                               ),
                             ),
                             TextSpan(
                               text: totalPrice,
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
+                              style: GoogleFonts.plusJakartaSans(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
                                 color: isDark ? const Color(0xFF80C652) : const Color(0xFF016042),
@@ -2051,7 +2028,7 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
               Expanded(
                 child: Text(
                   'El producto "${order['title'] ?? 'seleccionado'}" no está disponible actualmente.',
-                  style: const TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 13),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 13),
                 ),
               ),
             ],

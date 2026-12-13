@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../services/auth_service.dart';
 import '../services/media_optimization_service.dart';
 import '../services/user_session.dart';
 import '../services/negotiation_closure_service.dart';
@@ -988,7 +989,7 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               ),
               PopupMenuButton<String>(
                 icon: Icon(Icons.more_vert, color: onSurfaceColor),
-                onSelected: (value) {
+                onSelected: (value) async {
                   if (value == 'preview') {
                     _openClientPreview(
                       context,
@@ -1000,7 +1001,8 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                   } else if (value == 'edit') {
                     _showEditProfileModal(context, isDark);
                   } else if (value == 'logout') {
-                    UserSession.clear();
+                    await AuthService.instance.signOut();
+                    if (!context.mounted) return;
                     context.go('/login');
                   }
                 },

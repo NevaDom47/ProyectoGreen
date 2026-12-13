@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../models/auth_user_profile.dart';
+import '../services/auth_service.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/registration_validator.dart';
@@ -26,10 +28,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   ForgotPasswordStep _currentStep = ForgotPasswordStep.enterEmail;
   RegistrationMethod _selectedMethod = RegistrationMethod.email;
 
-  // Controllers Step 1: Email
+  // Controllers Step 1: Email / Username + Recovery Code
   final _emailController = TextEditingController();
+  final _recoveryCodeController = TextEditingController();
   final _formKeyEmail = GlobalKey<FormState>();
   String? _emailError;
+  String? _recoveryCodeError;
+  String? _rotatedRecoveryCode;
+  StreamSubscription<bool>? _recoverySub;
 
   // Controllers Step 2: 6-Digit OTP
   final List<TextEditingController> _codeControllers =
@@ -54,8 +60,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _isLoading = false;
 
   @override
+  void initState() {
+    super.initState();
+    _recoverySub = AuthService.instance.onPasswordRecovery.listen((isRecovery) {
+      if (!mounted || !isRecovery) return;
+      if (_selectedMethod == RegistrationMethod.email &&
+          _currentStep == ForgotPasswordStep.enterCode) {
+        setState(() {
+          _isLoading = false;
+          _codeError = null;
+          _currentStep = ForgotPasswordStep.newPassword;
+        });
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _recoverySub?.cancel();
     _emailController.dispose();
+    _recoveryCodeController.dispose();
     for (var c in _codeControllers) {
       c.dispose();
     }
@@ -101,10 +125,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() {
       _selectedMethod = method;
       _emailController.clear();
+      _recoveryCodeController.clear();
       _emailError = null;
+      _recoveryCodeError = null;
       _passwordError = null;
       _confirmPasswordError = null;
+      _rotatedRecoveryCode = null;
     });
+  }
+
+  void _showErrorSnackBar(String message) {
+    SoundService.playError();
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppTheme.functionalError,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
   }
 
   Future<void> _handleSendEmail() async {
@@ -118,26 +158,46 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _isLoading = true;
       _emailError = null;
     });
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _currentStep = ForgotPasswordStep.enterCode;
-    });
-    _startResendTimer();
+    try {
+      await AuthService.instance.sendPasswordRecoveryEmail(
+        email: _emailController.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _currentStep = ForgotPasswordStep.enterCode;
+      });
+      _startResendTimer();
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showErrorSnackBar(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showErrorSnackBar('No se pudo enviar el correo de recuperación.');
+    }
   }
 
   Future<void> _handleResetPasswordByUsername() async {
     final uErr = RegistrationValidator.validateUsername(_emailController.text);
+    final rawCode = _recoveryCodeController.text.trim();
+    final cleanCode = rawCode.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+    final rErr = cleanCode.isEmpty
+        ? 'Ingresa tu código de recuperación.'
+        : (cleanCode.length < 8
+            ? 'El código de recuperación debe tener al menos 8 caracteres.'
+            : null);
     final pErr = RegistrationValidator.validatePassword(_passwordController.text);
     final cpErr = RegistrationValidator.validateConfirmPassword(
       _passwordController.text,
       _confirmPasswordController.text,
     );
 
-    if (uErr != null || pErr != null || cpErr != null) {
+    if (uErr != null || rErr != null || pErr != null || cpErr != null) {
       setState(() {
         _emailError = uErr;
+        _recoveryCodeError = rErr;
         _passwordError = pErr;
         _confirmPasswordError = cpErr;
       });
@@ -147,15 +207,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() {
       _isLoading = true;
       _emailError = null;
+      _recoveryCodeError = null;
       _passwordError = null;
       _confirmPasswordError = null;
     });
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _currentStep = ForgotPasswordStep.success;
-    });
+    try {
+      final result = await AuthService.instance.resetPasswordWithUsername(
+        username: _emailController.text.trim(),
+        recoveryCode: rawCode,
+        newPassword: _passwordController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _rotatedRecoveryCode = result.newRecoveryCode;
+        _currentStep = ForgotPasswordStep.success;
+      });
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (e.code == AppAuthErrorCode.invalidRecoveryCode ||
+          e.code == AppAuthErrorCode.invalidCredentials) {
+        SoundService.playError();
+        setState(() => _recoveryCodeError = e.message);
+      } else {
+        _showErrorSnackBar(e.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showErrorSnackBar('No se pudo restablecer la contraseña.');
+    }
   }
 
   Future<void> _handleVerifyCode() async {
@@ -169,12 +251,30 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _isLoading = true;
       _codeError = null;
     });
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _currentStep = ForgotPasswordStep.newPassword;
-    });
+    try {
+      await AuthService.instance.verifyPasswordRecoveryOtp(
+        email: _emailController.text.trim(),
+        token: code,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _currentStep = ForgotPasswordStep.newPassword;
+      });
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      SoundService.playError();
+      setState(() {
+        _isLoading = false;
+        _codeError = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _codeError = 'El código ingresado es incorrecto o ha expirado.';
+      });
+    }
   }
 
   Future<void> _handleResetPassword() async {
@@ -197,23 +297,51 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _passwordError = null;
       _confirmPasswordError = null;
     });
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _currentStep = ForgotPasswordStep.success;
-    });
+    try {
+      await AuthService.instance.updateRecoveredPassword(newPassword: pass);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _rotatedRecoveryCode = null;
+        _currentStep = ForgotPasswordStep.success;
+      });
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (e.code == AppAuthErrorCode.weakPassword) {
+        SoundService.playError();
+        setState(() => _passwordError = e.message);
+      } else {
+        _showErrorSnackBar(e.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showErrorSnackBar('No se pudo actualizar la contraseña.');
+    }
   }
 
-  void _handleResendCode() {
+  Future<void> _handleResendCode() async {
     if (!_canResend) return;
-    _startResendTimer();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Nuevo código enviado a ${_emailController.text.trim()}'),
-        backgroundColor: const Color(0xFF016042),
-      ),
-    );
+    try {
+      await AuthService.instance.sendPasswordRecoveryEmail(
+        email: _emailController.text.trim(),
+      );
+      if (!mounted) return;
+      _startResendTimer();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Nuevo código enviado a ${_emailController.text.trim()}'),
+          backgroundColor: const Color(0xFF016042),
+        ),
+      );
+    } on AppAuthException catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showErrorSnackBar('No se pudo reenviar el código de recuperación.');
+    }
   }
 
   @override
@@ -342,7 +470,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
         Text(
           isUsername
-              ? 'Ingresa tu nombre de usuario registrado y cambia tu contraseña directamente aquí.'
+              ? 'Ingresa tu usuario y tu código único de recuperación para establecer una nueva contraseña segura.'
               : 'Ingresa tu correo electrónico registrado y te enviaremos un código de seguridad para restablecerla.',
           style: TextStyle(
             fontSize: 14,
@@ -512,6 +640,42 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Código de recuperación',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                AnimatedErrorField(
+                  errorText: _recoveryCodeError,
+                  borderRadius: 12,
+                  child: TextField(
+                    key: const Key('forgot_recovery_code_input'),
+                    controller: _recoveryCodeController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      hintText: 'MERC-XXXX-XXXX',
+                      prefixIcon: Icon(Icons.key_rounded),
+                    ),
+                    onChanged: (_) {
+                      if (_recoveryCodeError != null) {
+                        setState(() => _recoveryCodeError = null);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Ingresa el código único de respaldo que recibiste al crear tu cuenta sin correo.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: secondaryTextColor,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _buildPasswordFields(
@@ -1025,7 +1189,58 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 32),
+        if (_rotatedRecoveryCode != null &&
+            _rotatedRecoveryCode!.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Container(
+            key: const Key('forgot_rotated_recovery_code_box'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: primaryColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: primaryColor.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Nuevo código de recuperación (un solo uso):',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        _rotatedRecoveryCode!,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copiar nuevo código',
+                      icon: Icon(Icons.copy_rounded, color: primaryColor),
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(text: _rotatedRecoveryCode!),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 28),
 
         // Botón Responsive & Central para Iniciar Sesión
         SizedBox(

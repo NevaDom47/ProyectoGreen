@@ -89,6 +89,16 @@ class _BuyerOnboardingScreenState extends State<BuyerOnboardingScreen> {
   void initState() {
     super.initState();
     _countryController.text = 'República Dominicana';
+    if (UserSession.authProvider == 'google') {
+      final googleName = UserSession.fullName?.trim();
+      if (googleName != null && googleName.isNotEmpty) {
+        _nameController.text = googleName;
+      }
+      final googleAvatar = UserSession.profilePictureUrl?.trim();
+      if (googleAvatar != null && googleAvatar.isNotEmpty) {
+        _selectedAvatarUrl = googleAvatar;
+      }
+    }
   }
 
   // Step 3 variables

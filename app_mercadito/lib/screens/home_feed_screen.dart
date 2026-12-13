@@ -16,6 +16,7 @@ import '../widgets/quality_info_bottom_sheet.dart';
 import '../widgets/supplier_quick_view_bottom_sheet.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/verified_badge.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
 import '../services/reports_service.dart';
 import '../services/notification_service.dart';
@@ -3419,7 +3420,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                         fontSize: 13,
                       ),
                     ),
-                    onTap: () {
+                    onTap: () async {
+                      await AuthService.instance.signOut();
+                      if (!context.mounted) return;
                       context.go('/login');
                     },
                   ),

@@ -125,7 +125,7 @@ class LegalPoliciesData {
         title: '15. Eliminación de cuentas',
         content: 'Los usuarios pueden solicitar el cierre y eliminación definitiva de su cuenta:',
         points: [
-          'Desde la aplicación: Configuración > Privacidad > Eliminar cuenta.',
+          'Desde la aplicación: Configuración de cuenta > Eliminar cuenta o Configuración > Privacidad > Eliminar mi cuenta.',
           'Por correo electrónico: Escribiendo a contacto@diaztecnologies.es con el asunto "Solicitud de eliminación de cuenta".',
           'Qué se elimina: Cuenta, perfil, datos de contacto, publicaciones, fotos, tokens de sesión y preferencias.',
           'Qué podría conservarse: Información estrictamente necesaria para obligaciones fiscales, prevención de fraude o requerimientos judiciales durante el plazo legal aplicable.',

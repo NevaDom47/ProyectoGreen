@@ -31,10 +31,10 @@ class MainActivity : FlutterActivity() {
 
     private var methodChannel: MethodChannel? = null
     private var mediaChannel: MethodChannel? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val videoMediaHandler = VideoMediaHandler(mainHandler)
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingLaunchPayload: Map<String, String?>? = null
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val pendingRunnables = mutableListOf<Runnable>()
     private var channelsInitialized = false
 

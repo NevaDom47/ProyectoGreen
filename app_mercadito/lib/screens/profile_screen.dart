@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../data/global_state.dart';
 import '../widgets/animated_favorite_button.dart';
 import '../services/media_optimization_service.dart';
@@ -274,8 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Expanded(
               child: Text(
                 'Historial de negociaciones',
-                style: TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: isDark ? Colors.white : Colors.black87,
@@ -287,11 +287,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () => context.push('/order-history'),
               child: Text(
                 'Ver todo',
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF016042),
+                  color: const Color(0xFF016042),
                 ),
               ),
             ),
@@ -308,13 +307,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             }).toList();
 
             if (filteredOrders.isEmpty) {
-              return const SizedBox(
+              return SizedBox(
                 height: 60,
                 child: Center(
                   child: Text(
                     'No hay negociaciones realizadas aún.',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
+                    style: GoogleFonts.plusJakartaSans(
                       color: Colors.grey,
                       fontSize: 12,
                     ),
@@ -358,7 +356,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: Text(
                   'El producto "${order['title'] ?? 'seleccionado'}" no está disponible actualmente.',
-                  style: const TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 13),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 13),
                 ),
               ),
             ],
@@ -724,8 +722,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Text(
                           '¿Cómo lo califican los proveedores?',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: isCompact ? 14 : 15,
                             fontWeight: FontWeight.bold,
                             color: isDark ? Colors.white : Colors.black87,
@@ -734,8 +731,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Evaluación directa basada en acuerdos y negociaciones',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 11,
                             color: isDark ? Colors.grey[400] : Colors.grey[600],
                           ),
@@ -758,11 +754,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(width: 4),
                         Text(
                           avg,
-                          style: const TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFF2A439),
+                            color: const Color(0xFFF2A439),
                           ),
                         ),
                       ],
@@ -791,18 +786,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
-                        SizedBox(width: 8),
+                        const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Ya enviaste tu reseña de perfil a este comprador (límite: 1 reseña por contraparte).',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
+                            style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF065F46),
+                              color: const Color(0xFF065F46),
                             ),
                           ),
                         ),
@@ -824,10 +818,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         });
                       },
                       icon: const Icon(Icons.rate_review_rounded, size: 18, color: Colors.white),
-                      label: const Text(
+                      label: Text(
                         'Calificar Comprador',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
+                        style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                         ),
@@ -868,8 +861,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: isDark ? Colors.grey[300] : Colors.grey[700],
@@ -879,8 +871,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(width: 8),
                 Text(
                   score.toStringAsFixed(1),
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: isDark ? Colors.white70 : Colors.black87,
@@ -913,8 +904,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: isDark ? Colors.grey[300] : Colors.grey[700],
@@ -939,8 +929,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: 30,
             child: Text(
               score.toStringAsFixed(1),
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: isDark ? Colors.white70 : Colors.black87,
@@ -1054,8 +1043,7 @@ class _ProfileFavoriteCardState extends State<_ProfileFavoriteCard> {
                   child: Center(
                     child: Text(
                       'Detalle',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
+                      style: GoogleFonts.manrope(
                         color: isRetailSelected
                             ? Colors.white
                             : (widget.isDark ? Colors.grey[400] : Colors.grey[600]),
@@ -1091,8 +1079,7 @@ class _ProfileFavoriteCardState extends State<_ProfileFavoriteCard> {
                   child: Center(
                     child: Text(
                       'Por Mayor',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
+                      style: GoogleFonts.manrope(
                         color: isWholesaleSelected
                             ? Colors.white
                             : (widget.isDark ? Colors.grey[400] : Colors.grey[600]),
@@ -1343,8 +1330,7 @@ class _ProfileFavoriteCardState extends State<_ProfileFavoriteCard> {
                     // SKU
                     Text(
                       'SKU: ${_getProductSku(widget.data)}',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
+                      style: GoogleFonts.manrope(
                         fontSize: 8.5,
                         fontWeight: FontWeight.w500,
                         color: widget.isDark ? Colors.grey.shade400 : const Color(0xFF94A3B8),

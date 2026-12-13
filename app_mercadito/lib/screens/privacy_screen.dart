@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../main.dart'; // import appThemeMode global variable
 import '../services/privacy_service.dart';
 import '../services/user_session.dart';
+import '../widgets/delete_account_sheet.dart';
 
 class PrivacyScreen extends StatefulWidget {
   const PrivacyScreen({super.key});
@@ -368,7 +369,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                             icon: Icons.delete_forever,
                             textColor: dangerColor,
                             iconColor: dangerColor,
-                            onTap: () {},
+                            onTap: () => showDeleteAccountConfirmationSheet(context),
                           ),
                         ],
                       ),

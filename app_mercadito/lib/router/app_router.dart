@@ -100,6 +100,10 @@ final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
   routes: [
     GoRoute(
+      path: '/',
+      redirect: (context, state) => '/splash',
+    ),
+    GoRoute(
       path: '/splash',
       builder: (context, state) => const SplashScreen(),
     ),

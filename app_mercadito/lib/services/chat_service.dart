@@ -706,6 +706,14 @@ class ChatService {
     return removed;
   }
 
+  /// Limpia conversaciones, bloqueos y estados locales tras la eliminación definitiva de la cuenta.
+  void clearAllForAccountDeletion() {
+    chatsNotifier.value = <Map<String, dynamic>>[];
+    blockedChatKeysNotifier.value = <String>{};
+    _conversationStates.clear();
+    conversationUpdatesNotifier.value += 1;
+  }
+
   /// Restaura las conversaciones iniciales y limpia bloqueos y estados cancelados (uso en pruebas).
   void resetToSeed() {
     chatsNotifier.value = _cloneSeedChats();

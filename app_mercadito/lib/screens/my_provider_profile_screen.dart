@@ -17,7 +17,8 @@ class MyProviderProfileScreen extends StatefulWidget {
   const MyProviderProfileScreen({super.key, this.mediaService});
 
   @override
-  State<MyProviderProfileScreen> createState() => _MyProviderProfileScreenState();
+  State<MyProviderProfileScreen> createState() =>
+      _MyProviderProfileScreenState();
 }
 
 class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
@@ -30,8 +31,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       'price': '12,500',
       'unit': 'Libra',
       'currency': 'MXN',
-      'description': 'Cultivado en invernadero, libre de pesticidas. Calidad de exportación, calibre grande y color rojo intenso uniforme.',
-      'image': 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&q=80&w=600',
+      'description':
+          'Cultivado en invernadero, libre de pesticidas. Calidad de exportación, calibre grande y color rojo intenso uniforme.',
+      'image':
+          'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&q=80&w=600',
       'quality': 'PRIMERA',
       'rating': 4.9,
       'reviewsCount': 120,
@@ -43,14 +46,16 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       'price': '45,000',
       'unit': 'Saco',
       'currency': 'MXN',
-      'description': 'Calibre 48, maduración controlada. Ideal para mercado gourmet y restaurantes de alta gama.',
-      'image': 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?auto=format&fit=crop&q=80&w=600',
+      'description':
+          'Calibre 48, maduración controlada. Ideal para mercado gourmet y restaurantes de alta gama.',
+      'image':
+          'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?auto=format&fit=crop&q=80&w=600',
       'quality': 'SEGUNDA',
       'rating': 4.7,
       'reviewsCount': 85,
       'negotiationsCount': 178,
       'isMostSold': false,
-    }
+    },
   ];
 
   ImageProvider _loadImage(String path, String defaultAsset) {
@@ -84,7 +89,13 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     );
   }
 
-  void _openClientPreview(BuildContext context, String fullName, String specialty, String salesType, String avatarUrl) {
+  void _openClientPreview(
+    BuildContext context,
+    String fullName,
+    String specialty,
+    String salesType,
+    String avatarUrl,
+  ) {
     final providerData = {
       'name': fullName,
       'code': '#PRO-88291',
@@ -113,10 +124,18 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
   }
 
   void _showEditProfileModal(BuildContext context, bool isDark) {
-    final nameCtrl = TextEditingController(text: UserSession.fullName ?? 'Ricardo Mendoza');
-    final descCtrl = TextEditingController(text: UserSession.businessDescription ?? '');
-    final phoneCtrl = TextEditingController(text: UserSession.phone ?? '+52 8299421923');
-    final emailCtrl = TextEditingController(text: UserSession.email ?? 'contacto@mercadito.com');
+    final nameCtrl = TextEditingController(
+      text: UserSession.fullName ?? 'Ricardo Mendoza',
+    );
+    final descCtrl = TextEditingController(
+      text: UserSession.businessDescription ?? '',
+    );
+    final phoneCtrl = TextEditingController(
+      text: UserSession.phone ?? '+52 8299421923',
+    );
+    final emailCtrl = TextEditingController(
+      text: UserSession.email ?? 'contacto@mercadito.com',
+    );
     String currentSpecialty = UserSession.specialty ?? 'Alimento Animal';
     String currentSalesType = UserSession.salesType ?? 'Al Detalle';
 
@@ -177,17 +196,23 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     const SizedBox(height: 12),
                     Builder(
                       builder: (context) {
-                        final lastChanged = UserSession.businessNameLastChangedDate;
+                        final lastChanged =
+                            UserSession.businessNameLastChangedDate;
                         final now = DateTime.now();
                         bool canChangeBusinessName = true;
                         int daysRemaining = 0;
                         DateTime? nextAllowedDate;
 
                         if (lastChanged != null) {
-                          nextAllowedDate = DateTime(lastChanged.year, lastChanged.month + 3, lastChanged.day);
+                          nextAllowedDate = DateTime(
+                            lastChanged.year,
+                            lastChanged.month + 3,
+                            lastChanged.day,
+                          );
                           if (now.isBefore(nextAllowedDate)) {
                             canChangeBusinessName = false;
-                            daysRemaining = nextAllowedDate.difference(now).inDays + 1;
+                            daysRemaining =
+                                nextAllowedDate.difference(now).inDays + 1;
                           }
                         }
 
@@ -200,27 +225,44 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                               decoration: InputDecoration(
                                 labelText: 'Nombre del Negocio / Finca',
                                 prefixIcon: Icon(
-                                  canChangeBusinessName ? Icons.storefront_rounded : Icons.lock_outline_rounded,
-                                  color: canChangeBusinessName ? const Color(0xFF016042) : Colors.grey,
+                                  canChangeBusinessName
+                                      ? Icons.storefront_rounded
+                                      : Icons.lock_outline_rounded,
+                                  color: canChangeBusinessName
+                                      ? const Color(0xFF016042)
+                                      : Colors.grey,
                                 ),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                                 filled: !canChangeBusinessName,
-                                fillColor: isDark ? Colors.white10 : const Color(0xFFF1F4F0),
+                                fillColor: isDark
+                                    ? Colors.white10
+                                    : const Color(0xFFF1F4F0),
                               ),
                             ),
                             if (!canChangeBusinessName) ...[
                               const SizedBox(height: 6),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.amber.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                                  border: Border.all(
+                                    color: Colors.amber.withValues(alpha: 0.4),
+                                  ),
                                 ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.info_outline, size: 14, color: Color(0xFFB45309)),
+                                    const Icon(
+                                      Icons.info_outline,
+                                      size: 14,
+                                      color: Color(0xFFB45309),
+                                    ),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
@@ -244,7 +286,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                                   style: TextStyle(
                                     fontFamily: 'Plus Jakarta Sans',
                                     fontSize: 10.5,
-                                    color: isDark ? Colors.grey[400] : const Color(0xFF737373),
+                                    color: isDark
+                                        ? Colors.grey[400]
+                                        : const Color(0xFF737373),
                                   ),
                                 ),
                               ),
@@ -259,9 +303,15 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       maxLines: 3,
                       decoration: InputDecoration(
                         labelText: 'Descripción / Sobre Mí',
-                        hintText: 'Cuéntale a tus clientes sobre tu historia, cosechas y certificaciones...',
-                        prefixIcon: const Icon(Icons.description_outlined, color: Color(0xFF016042)),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        hintText:
+                            'Cuéntale a tus clientes sobre tu historia, cosechas y certificaciones...',
+                        prefixIcon: const Icon(
+                          Icons.description_outlined,
+                          color: Color(0xFF016042),
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -269,8 +319,13 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       controller: phoneCtrl,
                       decoration: InputDecoration(
                         labelText: 'Teléfono / WhatsApp',
-                        prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF016042)),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(
+                          Icons.phone_outlined,
+                          color: Color(0xFF016042),
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -279,10 +334,17 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       enabled: false,
                       decoration: InputDecoration(
                         labelText: 'Correo Electrónico',
-                        prefixIcon: const Icon(Icons.lock_outline_rounded, color: Colors.grey),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(
+                          Icons.lock_outline_rounded,
+                          color: Colors.grey,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         filled: true,
-                        fillColor: isDark ? Colors.white10 : const Color(0xFFF1F4F0),
+                        fillColor: isDark
+                            ? Colors.white10
+                            : const Color(0xFFF1F4F0),
                       ),
                     ),
                     Padding(
@@ -292,18 +354,28 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                         style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 10.5,
-                          color: isDark ? Colors.grey[400] : const Color(0xFF737373),
+                          color: isDark
+                              ? Colors.grey[400]
+                              : const Color(0xFF737373),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text('Especialidad Comercial:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const Text(
+                      'Especialidad Comercial:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
                       children: availableSpecialties.map((spec) {
-                        final isSel = currentSpecialty.toLowerCase() == spec.toLowerCase();
+                        final isSel =
+                            currentSpecialty.toLowerCase() ==
+                            spec.toLowerCase();
                         return ChoiceChip(
                           label: Text(spec),
                           selected: isSel,
@@ -312,13 +384,21 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                           backgroundColor: const Color(0xFFF1F4F0),
                           selectedColor: const Color(0xFF016042),
                           side: BorderSide(
-                            color: isSel ? const Color(0xFF016042) : const Color(0xFFCCDFD9),
+                            color: isSel
+                                ? const Color(0xFF016042)
+                                : const Color(0xFFCCDFD9),
                             width: 1,
                           ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           labelStyle: TextStyle(
-                            color: isSel ? Colors.white : const Color(0xFF737373),
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                            color: isSel
+                                ? Colors.white
+                                : const Color(0xFF737373),
+                            fontWeight: isSel
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                             fontSize: 11,
                             fontFamily: 'Plus Jakarta Sans',
                           ),
@@ -333,12 +413,20 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 16),
-                    const Text('Modalidad de Venta:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const Text(
+                      'Modalidad de Venta:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
-                      children: ['Al Detalle', 'Mayorista', 'Ambos'].map((type) {
+                      children: ['Al Detalle', 'Mayorista', 'Ambos'].map((
+                        type,
+                      ) {
                         final isSel = currentSalesType == type;
                         return ChoiceChip(
                           label: Text(type),
@@ -348,13 +436,21 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                           backgroundColor: const Color(0xFFF1F4F0),
                           selectedColor: const Color(0xFF016042),
                           side: BorderSide(
-                            color: isSel ? const Color(0xFF016042) : const Color(0xFFCCDFD9),
+                            color: isSel
+                                ? const Color(0xFF016042)
+                                : const Color(0xFFCCDFD9),
                             width: 1,
                           ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           labelStyle: TextStyle(
-                            color: isSel ? Colors.white : const Color(0xFF737373),
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                            color: isSel
+                                ? Colors.white
+                                : const Color(0xFF737373),
+                            fontWeight: isSel
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                             fontSize: 11.5,
                             fontFamily: 'Plus Jakarta Sans',
                           ),
@@ -374,25 +470,34 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       height: 46,
                       child: ElevatedButton(
                         onPressed: () {
-                          final lastChanged = UserSession.businessNameLastChangedDate;
+                          final lastChanged =
+                              UserSession.businessNameLastChangedDate;
                           final now = DateTime.now();
                           bool canChange = true;
                           if (lastChanged != null) {
-                            final nextAllowed = DateTime(lastChanged.year, lastChanged.month + 3, lastChanged.day);
+                            final nextAllowed = DateTime(
+                              lastChanged.year,
+                              lastChanged.month + 3,
+                              lastChanged.day,
+                            );
                             if (now.isBefore(nextAllowed)) {
                               canChange = false;
                             }
                           }
 
                           final newName = nameCtrl.text.trim();
-                          final bool nameChanged = newName.isNotEmpty && newName != (UserSession.fullName ?? '');
+                          final bool nameChanged =
+                              newName.isNotEmpty &&
+                              newName != (UserSession.fullName ?? '');
 
                           setState(() {
                             if (canChange && nameChanged) {
                               UserSession.fullName = newName;
-                              UserSession.businessNameLastChangedDate = DateTime.now();
+                              UserSession.businessNameLastChangedDate =
+                                  DateTime.now();
                             }
-                            UserSession.businessDescription = descCtrl.text.trim();
+                            UserSession.businessDescription = descCtrl.text
+                                .trim();
                             UserSession.phone = phoneCtrl.text.trim();
                             // El correo electrónico no se modifica por seguridad
                             UserSession.specialty = currentSpecialty;
@@ -401,7 +506,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Perfil de negocio actualizado exitosamente'),
+                              content: Text(
+                                'Perfil de negocio actualizado exitosamente',
+                              ),
                               backgroundColor: Color(0xFF016042),
                             ),
                           );
@@ -409,9 +516,17 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF016042),
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
-                        child: const Text('Guardar Cambios', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        child: const Text(
+                          'Guardar Cambios',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -437,12 +552,15 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     Navigator.push(
       context,
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const BusinessHoursScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const BusinessHoursScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return SlideTransition(
             position: animation.drive(
-              Tween(begin: const Offset(1.0, 0.0), end: Offset.zero)
-                  .chain(CurveTween(curve: Curves.easeOutCubic)),
+              Tween(
+                begin: const Offset(1.0, 0.0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: Curves.easeOutCubic)),
             ),
             child: child,
           );
@@ -459,12 +577,15 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     Navigator.push(
       context,
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const BusinessVerificationScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const BusinessVerificationScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return SlideTransition(
             position: animation.drive(
-              Tween(begin: const Offset(1.0, 0.0), end: Offset.zero)
-                  .chain(CurveTween(curve: Curves.easeOutCubic)),
+              Tween(
+                begin: const Offset(1.0, 0.0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: Curves.easeOutCubic)),
             ),
             child: child,
           );
@@ -574,17 +695,22 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     // Premium Emerald Harvest colors
     final bgColor = isDark ? const Color(0xFF0f231d) : const Color(0xFFf7faf5);
     final cardBgColor = isDark ? const Color(0xFF0f172a) : Colors.white;
-    final primaryColor = isDark ? const Color(0xFF67C83B) : const Color(0xFF285E44);
+    final primaryColor = isDark
+        ? const Color(0xFF67C83B)
+        : const Color(0xFF285E44);
     final onSurfaceColor = isDark ? Colors.white : const Color(0xFF181d1a);
-    final onSurfaceVariantColor = isDark ? const Color(0xFFbec9c1) : const Color(0xFF3f4943);
+    final onSurfaceVariantColor = isDark
+        ? const Color(0xFFbec9c1)
+        : const Color(0xFF3f4943);
 
     // Session Data with elegant defaults matching the Ricardo Mendoza design
     final String fullName = UserSession.fullName ?? 'Ricardo Mendoza';
     final String specialty = UserSession.specialty ?? 'Orgánico';
     final String salesType = UserSession.salesType ?? 'Al Detalle';
-    final String description = UserSession.businessDescription ??
+    final String description =
+        UserSession.businessDescription ??
         'Con más de 15 años de experiencia en la agricultura tradicional y 5 años especializados en cultivos orgánicos certificados. Ubicados en los fértiles valles de Guanajuato, nuestro enfoque es la sostenibilidad y la calidad premium para mercados exigentes.';
-    
+
     final avatarUrl = UserSession.profilePictureUrl ?? '';
     final bannerUrl = UserSession.bannerPictureUrl ?? '';
 
@@ -595,7 +721,17 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           child: Column(
             children: [
               // 1. Top AppBar Area (Floating style matching premium mobile)
-              _buildTopAppBar(context, primaryColor, onSurfaceColor, cardBgColor, fullName, specialty, salesType, avatarUrl, isDark),
+              _buildTopAppBar(
+                context,
+                primaryColor,
+                onSurfaceColor,
+                cardBgColor,
+                fullName,
+                specialty,
+                salesType,
+                avatarUrl,
+                isDark,
+              ),
 
               // 2. Banner & Profile Info Card (Overlapping layout)
               _buildBannerAndProfileHeader(
@@ -614,7 +750,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
 
               // 3. Main Bento Grid & Content layout
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 16.0,
+                ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final bool isWide = constraints.maxWidth > 700;
@@ -627,21 +766,68 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                             flex: 4,
                             child: Column(
                               children: [
-                                _buildProductorInfoCard(description, primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor),
+                                _buildProductorInfoCard(
+                                  description,
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildReputationCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                                _buildReputationCard(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                  isDark,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildVerificationCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                                _buildVerificationCard(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                  isDark,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildContactoCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor),
+                                _buildContactoCard(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildHorarioCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                                _buildHorarioCard(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                  isDark,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildUbicacionCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                                _buildUbicacionCard(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                  isDark,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildSellerPoliciesCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                                _buildSellerPoliciesCard(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                  isDark,
+                                ),
                                 const SizedBox(height: 16),
-                                _buildSettingsMenu(context, primaryColor, cardBgColor, onSurfaceColor, isDark),
+                                _buildSettingsMenu(
+                                  context,
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  isDark,
+                                ),
                               ],
                             ),
                           ),
@@ -651,7 +837,13 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                             flex: 6,
                             child: Column(
                               children: [
-                                _buildProductsListSection(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                                _buildProductsListSection(
+                                  primaryColor,
+                                  cardBgColor,
+                                  onSurfaceColor,
+                                  onSurfaceVariantColor,
+                                  isDark,
+                                ),
                               ],
                             ),
                           ),
@@ -660,23 +852,76 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     } else {
                       return Column(
                         children: [
-                          _buildProductorInfoCard(description, primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor),
+                          _buildProductorInfoCard(
+                            description,
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                          ),
                           const SizedBox(height: 16),
-                          _buildReputationCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                          _buildReputationCard(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                            isDark,
+                          ),
                           const SizedBox(height: 16),
-                          _buildVerificationCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                          _buildVerificationCard(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                            isDark,
+                          ),
                           const SizedBox(height: 16),
-                          _buildContactoCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor),
+                          _buildContactoCard(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                          ),
                           const SizedBox(height: 16),
-                          _buildHorarioCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                          _buildHorarioCard(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                            isDark,
+                          ),
                           const SizedBox(height: 16),
-                          _buildUbicacionCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                          _buildUbicacionCard(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                            isDark,
+                          ),
                           const SizedBox(height: 16),
-                          _buildSellerPoliciesCard(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                          _buildSellerPoliciesCard(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                            isDark,
+                          ),
                           const SizedBox(height: 16),
-                          _buildProductsListSection(primaryColor, cardBgColor, onSurfaceColor, onSurfaceVariantColor, isDark),
+                          _buildProductsListSection(
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            onSurfaceVariantColor,
+                            isDark,
+                          ),
                           const SizedBox(height: 16),
-                          _buildSettingsMenu(context, primaryColor, cardBgColor, onSurfaceColor, isDark),
+                          _buildSettingsMenu(
+                            context,
+                            primaryColor,
+                            cardBgColor,
+                            onSurfaceColor,
+                            isDark,
+                          ),
                         ],
                       );
                     }
@@ -733,13 +978,25 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               IconButton(
                 icon: Icon(Icons.visibility_outlined, color: primaryColor),
                 tooltip: 'Ver como Cliente',
-                onPressed: () => _openClientPreview(context, fullName, specialty, salesType, avatarUrl),
+                onPressed: () => _openClientPreview(
+                  context,
+                  fullName,
+                  specialty,
+                  salesType,
+                  avatarUrl,
+                ),
               ),
               PopupMenuButton<String>(
                 icon: Icon(Icons.more_vert, color: onSurfaceColor),
                 onSelected: (value) {
                   if (value == 'preview') {
-                    _openClientPreview(context, fullName, specialty, salesType, avatarUrl);
+                    _openClientPreview(
+                      context,
+                      fullName,
+                      specialty,
+                      salesType,
+                      avatarUrl,
+                    );
                   } else if (value == 'edit') {
                     _showEditProfileModal(context, isDark);
                   } else if (value == 'logout') {
@@ -752,7 +1009,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     value: 'preview',
                     child: Row(
                       children: [
-                        Icon(Icons.visibility_outlined, color: primaryColor, size: 18),
+                        Icon(
+                          Icons.visibility_outlined,
+                          color: primaryColor,
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         const Text('Ver como Cliente'),
                       ],
@@ -762,7 +1023,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, color: primaryColor, size: 18),
+                        Icon(
+                          Icons.edit_outlined,
+                          color: primaryColor,
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         const Text('Editar Perfil'),
                       ],
@@ -775,7 +1040,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       children: [
                         Icon(Icons.logout, color: Colors.red, size: 18),
                         SizedBox(width: 8),
-                        Text('Cerrar Sesión', style: TextStyle(color: Colors.red)),
+                        Text(
+                          'Cerrar Sesión',
+                          style: TextStyle(color: Colors.red),
+                        ),
                       ],
                     ),
                   ),
@@ -823,132 +1091,128 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       ),
       child: Column(
         children: [
-          // Banner Image + Overlapping Avatar inside explicit 210px hit-test box
-          SizedBox(
-            height: 210,
-            width: double.infinity,
-            child: Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 160,
-                  child: Semantics(
-                    button: true,
-                    label: 'Cambiar banner',
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        key: const Key('provider_banner_image_tap'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _openProfileMediaPicker(
-                          context,
-                          ProfileImageTarget.businessBanner,
-                        ),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            image: DecorationImage(
-                              image: _loadImage(bannerImage, 'assets/images/Backgorund default.png'),
-                              fit: BoxFit.cover,
-                            ),
+          // Banner Image (tappable to change banner)
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Semantics(
+                button: true,
+                label: 'Cambiar banner',
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    key: const Key('provider_banner_image_tap'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openProfileMediaPicker(
+                      context,
+                      ProfileImageTarget.businessBanner,
+                    ),
+                    child: Container(
+                      height: 160,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        image: DecorationImage(
+                          image: _loadImage(
+                            bannerImage,
+                            'assets/images/Backgorund default.png',
                           ),
-                          child: Container(
-                            color: Colors.black.withValues(alpha: 0.25),
-                          ),
+                          fit: BoxFit.cover,
                         ),
+                      ),
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.25),
                       ),
                     ),
                   ),
                 ),
-                // Overlapping Profile Avatar (100% inside 210px Stack hit bounds)
-                Positioned(
-                  top: 110,
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      Semantics(
-                        button: true,
-                        label: 'Cambiar foto de perfil',
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: GestureDetector(
-                            key: const Key('provider_profile_avatar_tap'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _openProfileMediaPicker(
-                              context,
-                              ProfileImageTarget.profileAvatar,
-                            ),
-                            child: Container(
-                              width: 100,
-                              height: 100,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: cardBgColor, width: 4),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.08),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 4),
-                                  )
-                                ],
-                              ),
-                              child: ClipOval(
-                                child: Image(
-                                  image: _loadImage(avatarUrl, defaultAvatar),
-                                  fit: BoxFit.cover,
+              ),
+              // Overlapping Profile Avatar (tappable to change profile photo)
+              Positioned(
+                bottom: -50,
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: 'Cambiar foto de perfil',
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          key: const Key('provider_profile_avatar_tap'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _openProfileMediaPicker(
+                            context,
+                            ProfileImageTarget.profileAvatar,
+                          ),
+                          child: Container(
+                            width: 100,
+                            height: 100,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: cardBgColor, width: 4),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.08),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 4),
                                 ),
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: Image(
+                                image: _loadImage(avatarUrl, defaultAvatar),
+                                fit: BoxFit.cover,
                               ),
                             ),
                           ),
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => _openBusinessVerificationScreen(context),
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: cardBgColor, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.15),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Icon(
-                              UserSession.isProviderVerified
-                                  ? Icons.verified
-                                  : UserSession.isVerificationPending
-                                      ? Icons.hourglass_top_rounded
-                                      : UserSession.isVerificationRejected
-                                          ? Icons.error_outline
-                                          : Icons.verified,
-                              color: UserSession.isProviderVerified
-                                  ? VerifiedBadge.verifiedBlue
-                                  : UserSession.isVerificationPending
-                                      ? const Color(0xFFD97706)
-                                      : UserSession.isVerificationRejected
-                                          ? const Color(0xFFDC2626)
-                                          : const Color(0xFF94A3B8),
-                              size: 19,
+                    ),
+                    GestureDetector(
+                      onTap: () => _openBusinessVerificationScreen(context),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: cardBgColor, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
                             ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            UserSession.isProviderVerified
+                                ? Icons.verified
+                                : UserSession.isVerificationPending
+                                ? Icons.hourglass_top_rounded
+                                : UserSession.isVerificationRejected
+                                ? Icons.error_outline
+                                : Icons.verified,
+                            color: UserSession.isProviderVerified
+                                ? VerifiedBadge.verifiedBlue
+                                : UserSession.isVerificationPending
+                                ? const Color(0xFFD97706)
+                                : UserSession.isVerificationRejected
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF94A3B8),
+                            size: 19,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 60),
 
           // Business Details
           Row(
@@ -990,7 +1254,14 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(width: 4, height: 4, decoration: BoxDecoration(shape: BoxShape.circle, color: onSurfaceVariantColor)),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: onSurfaceVariantColor,
+                ),
+              ),
               const SizedBox(width: 8),
               Text(
                 'Miembro desde Enero 2022',
@@ -1008,7 +1279,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.location_on_rounded, size: 13, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+              Icon(
+                Icons.location_on_rounded,
+                size: 13,
+                color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+              ),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -1038,7 +1313,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
             children: [
               // Specialty Category
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEAF2E8),
                   borderRadius: BorderRadius.circular(8),
@@ -1064,16 +1342,26 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               ),
               // Prestige Level
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.amber.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.4), width: 1),
+                  border: Border.all(
+                    color: Colors.amber.withValues(alpha: 0.4),
+                    width: 1,
+                  ),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.workspace_premium_rounded, size: 14, color: Color(0xFFB45309)),
+                    Icon(
+                      Icons.workspace_premium_rounded,
+                      size: 14,
+                      color: Color(0xFFB45309),
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'Nivel 3',
@@ -1090,16 +1378,26 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               // Sales Type (Al Detalle, Por Mayor o Ambos)
               if (salesType == 'Al Detalle' || salesType == 'Ambos')
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF059669),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF059669), width: 1),
+                    border: Border.all(
+                      color: const Color(0xFF059669),
+                      width: 1,
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.sell_outlined, size: 11, color: Color(0xFFF1F9F7)),
+                      Icon(
+                        Icons.sell_outlined,
+                        size: 11,
+                        color: Color(0xFFF1F9F7),
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'Al Detalle',
@@ -1113,18 +1411,30 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     ],
                   ),
                 ),
-              if (salesType == 'Mayorista' || salesType == 'Por Mayor' || salesType == 'Ambos')
+              if (salesType == 'Mayorista' ||
+                  salesType == 'Por Mayor' ||
+                  salesType == 'Ambos')
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0369A1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF0369A1), width: 1),
+                    border: Border.all(
+                      color: const Color(0xFF0369A1),
+                      width: 1,
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.inventory_2_outlined, size: 11, color: Color(0xFFEDF4F8)),
+                      Icon(
+                        Icons.inventory_2_outlined,
+                        size: 11,
+                        color: Color(0xFFEDF4F8),
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'Por Mayor',
@@ -1152,7 +1462,13 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => _openClientPreview(context, fullName, specialty, salesType, avatarUrl),
+                onPressed: () => _openClientPreview(
+                  context,
+                  fullName,
+                  specialty,
+                  salesType,
+                  avatarUrl,
+                ),
                 icon: const Icon(Icons.visibility_rounded, size: 18),
                 label: const Text(
                   'Ver como Cliente (Vista Previa)',
@@ -1167,7 +1483,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                   foregroundColor: Colors.white,
                   elevation: 1,
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -1204,11 +1522,12 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 ),
                 const SizedBox(width: 8),
                 ValueListenableBuilder<List<FinalizedNegotiationRecord>>(
-                  valueListenable: NegotiationClosureService.instance.recordsNotifier,
+                  valueListenable:
+                      NegotiationClosureService.instance.recordsNotifier,
                   builder: (context, records, _) {
                     final realizedCount = records.length;
-                    final completedCount =
-                        NegotiationClosureService.instance.getProviderCompletedCount();
+                    final completedCount = NegotiationClosureService.instance
+                        .getProviderCompletedCount();
                     final totalDisplayed = 312 + realizedCount;
                     return _buildBentoStatCard(
                       '$totalDisplayed',
@@ -1252,11 +1571,16 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 4.0),
+            padding: const EdgeInsets.symmetric(
+              vertical: 10.0,
+              horizontal: 4.0,
+            ),
             decoration: BoxDecoration(
               color: cardBg.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: onSurfaceVariant.withValues(alpha: 0.15)),
+              border: Border.all(
+                color: onSurfaceVariant.withValues(alpha: 0.15),
+              ),
             ),
             child: Column(
               children: [
@@ -1304,7 +1628,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                         ),
                       ),
                       const SizedBox(width: 1),
-                      const Icon(Icons.chevron_right, size: 10, color: Color(0xFF285E44)),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 10,
+                        color: Color(0xFF285E44),
+                      ),
                     ],
                   ),
                 ],
@@ -1319,7 +1647,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
   void _showRatingBreakdown(BuildContext context, bool isDark) {
     final bgColor = isDark ? const Color(0xFF1E293B) : Colors.white;
     final onSurface = isDark ? Colors.white : const Color(0xFF181D1A);
-    final onSurfaceVar = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final onSurfaceVar = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     const primaryColor = Color(0xFF285E44);
 
     showModalBottomSheet(
@@ -1352,7 +1682,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.stars_rounded, color: Colors.amber, size: 22),
+                    const Icon(
+                      Icons.stars_rounded,
+                      color: Colors.amber,
+                      size: 22,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Calificaciones y Reputación',
@@ -1376,7 +1710,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color: isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: primaryColor.withValues(alpha: 0.15)),
               ),
@@ -1396,7 +1732,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                       Row(
                         children: List.generate(
                           5,
-                          (i) => const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                          (i) => const Icon(
+                            Icons.star_rounded,
+                            color: Colors.amber,
+                            size: 16,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1451,7 +1791,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primaryColor,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -1461,12 +1803,21 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     );
   }
 
-  Widget _buildStarRow(String stars, double progress, String count, Color textCol) {
+  Widget _buildStarRow(
+    String stars,
+    double progress,
+    String count,
+    Color textCol,
+  ) {
     return Row(
       children: [
         Text(
           stars,
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textCol),
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: textCol,
+          ),
         ),
         const SizedBox(width: 4),
         const Icon(Icons.star, size: 10, color: Colors.amber),
@@ -1477,7 +1828,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
             child: LinearProgressIndicator(
               value: progress,
               backgroundColor: Colors.grey.withValues(alpha: 0.15),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF285E44)),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                Color(0xFF285E44),
+              ),
               minHeight: 6,
             ),
           ),
@@ -1488,13 +1841,16 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           child: Text(
             count,
             textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 10, color: textCol, fontWeight: FontWeight.w500),
+            style: TextStyle(
+              fontSize: 10,
+              color: textCol,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
     );
   }
-
 
   Widget _buildProductorInfoCard(
     String bioText,
@@ -1536,9 +1892,7 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            bioText.trim().isNotEmpty
-                ? bioText
-                : 'Sin descripción registrada.',
+            bioText.trim().isNotEmpty ? bioText : 'Sin descripción registrada.',
             style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
@@ -1558,12 +1912,16 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     Color onSurfaceVariantColor,
     bool isDark,
   ) {
-    final providerId = UserSession.selectedRole == 'proveedor' ? 'prov_current' : 'prov_granja_sol';
+    final providerId = UserSession.selectedRole == 'proveedor'
+        ? 'prov_current'
+        : 'prov_granja_sol';
     final rep = ReviewsService.getProviderReputation(providerId);
     final criteria = ReviewsService.getProviderCriteria(providerId);
 
     final cardBg = cardBgColor;
-    final borderColor = isDark ? Colors.white12 : Colors.grey.withValues(alpha: 0.15);
+    final borderColor = isDark
+        ? Colors.white12
+        : Colors.grey.withValues(alpha: 0.15);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1591,7 +1949,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                   color: const Color(0xFF016042).withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.verified_user_rounded, color: Color(0xFF016042), size: 18),
+                child: const Icon(
+                  Icons.verified_user_rounded,
+                  color: Color(0xFF016042),
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1605,7 +1967,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.8,
-                        color: isDark ? const Color(0xFF67C83B) : const Color(0xFF285E44),
+                        color: isDark
+                            ? const Color(0xFF67C83B)
+                            : const Color(0xFF285E44),
                       ),
                     ),
                     Text(
@@ -1620,16 +1984,25 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF262012) : const Color(0xFFFEF8E3),
+                  color: isDark
+                      ? const Color(0xFF262012)
+                      : const Color(0xFFFEF8E3),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFF3AF43)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF2A439)),
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 15,
+                      color: Color(0xFFF2A439),
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${rep['overallRating']} · ${rep['totalReviews']} reseñas',
@@ -1653,7 +2026,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0f231d) : const Color(0xFFF0FDF4),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.25)),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.25),
+              ),
             ),
             child: Row(
               children: [
@@ -1666,7 +2041,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     isDark: isDark,
                   ),
                 ),
-                Container(width: 1, height: 28, color: Colors.grey.withValues(alpha: 0.2)),
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: Colors.grey.withValues(alpha: 0.2),
+                ),
                 Expanded(
                   child: _buildReputationMetricBadge(
                     icon: Icons.bolt_rounded,
@@ -1676,7 +2055,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     isDark: isDark,
                   ),
                 ),
-                Container(width: 1, height: 28, color: Colors.grey.withValues(alpha: 0.2)),
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: Colors.grey.withValues(alpha: 0.2),
+                ),
                 Expanded(
                   child: _buildReputationMetricBadge(
                     icon: Icons.thumb_up_alt_outlined,
@@ -1702,13 +2085,41 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          _buildCriteriaScoreRow('Recomendación', criteria['Recomendación'] ?? 4.8, isDark),
-          _buildCriteriaScoreRow('Calidad del servicio', criteria['Calidad del servicio'] ?? 4.9, isDark),
-          _buildCriteriaScoreRow('Puntualidad', criteria['Puntualidad'] ?? 4.8, isDark),
-          _buildCriteriaScoreRow('Comunicación', criteria['Comunicación'] ?? 4.9, isDark),
-          _buildCriteriaScoreRow('Cumplimiento', criteria['Cumplimiento'] ?? 4.9, isDark),
-          _buildCriteriaScoreRow('Confiabilidad', criteria['Confiabilidad'] ?? 4.8, isDark),
-          _buildCriteriaScoreRow('Correspondencia con lo ofrecido', criteria['Correspondencia con lo ofrecido'] ?? 4.7, isDark),
+          _buildCriteriaScoreRow(
+            'Recomendación',
+            criteria['Recomendación'] ?? 4.8,
+            isDark,
+          ),
+          _buildCriteriaScoreRow(
+            'Calidad del servicio',
+            criteria['Calidad del servicio'] ?? 4.9,
+            isDark,
+          ),
+          _buildCriteriaScoreRow(
+            'Puntualidad',
+            criteria['Puntualidad'] ?? 4.8,
+            isDark,
+          ),
+          _buildCriteriaScoreRow(
+            'Comunicación',
+            criteria['Comunicación'] ?? 4.9,
+            isDark,
+          ),
+          _buildCriteriaScoreRow(
+            'Cumplimiento',
+            criteria['Cumplimiento'] ?? 4.9,
+            isDark,
+          ),
+          _buildCriteriaScoreRow(
+            'Confiabilidad',
+            criteria['Confiabilidad'] ?? 4.8,
+            isDark,
+          ),
+          _buildCriteriaScoreRow(
+            'Correspondencia con lo ofrecido',
+            criteria['Correspondencia con lo ofrecido'] ?? 4.7,
+            isDark,
+          ),
         ],
       ),
     );
@@ -1782,7 +2193,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 value: score / 5.0,
                 minHeight: 6,
                 backgroundColor: isDark ? Colors.white10 : Colors.grey[200],
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF016042)),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  Color(0xFF016042),
+                ),
               ),
             ),
           ),
@@ -1887,22 +2300,46 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     bool isDark,
   ) {
     final weekly = UserSession.currentWeeklySchedule;
-    final mon = weekly.firstWhere((d) => d.dayName == 'Lunes', orElse: () => weekly[0]);
-    final tue = weekly.firstWhere((d) => d.dayName == 'Martes', orElse: () => weekly[1]);
-    final wed = weekly.firstWhere((d) => d.dayName == 'Miércoles', orElse: () => weekly[2]);
-    final thu = weekly.firstWhere((d) => d.dayName == 'Jueves', orElse: () => weekly[3]);
-    final fri = weekly.firstWhere((d) => d.dayName == 'Viernes', orElse: () => weekly[4]);
-    final sat = weekly.firstWhere((d) => d.dayName == 'Sábado', orElse: () => weekly[5]);
-    final sun = weekly.firstWhere((d) => d.dayName == 'Domingo', orElse: () => weekly[6]);
+    final mon = weekly.firstWhere(
+      (d) => d.dayName == 'Lunes',
+      orElse: () => weekly[0],
+    );
+    final tue = weekly.firstWhere(
+      (d) => d.dayName == 'Martes',
+      orElse: () => weekly[1],
+    );
+    final wed = weekly.firstWhere(
+      (d) => d.dayName == 'Miércoles',
+      orElse: () => weekly[2],
+    );
+    final thu = weekly.firstWhere(
+      (d) => d.dayName == 'Jueves',
+      orElse: () => weekly[3],
+    );
+    final fri = weekly.firstWhere(
+      (d) => d.dayName == 'Viernes',
+      orElse: () => weekly[4],
+    );
+    final sat = weekly.firstWhere(
+      (d) => d.dayName == 'Sábado',
+      orElse: () => weekly[5],
+    );
+    final sun = weekly.firstWhere(
+      (d) => d.dayName == 'Domingo',
+      orElse: () => weekly[6],
+    );
 
-    final bool monToFriSame = [tue, wed, thu, fri].every((d) =>
-        d.isActive == mon.isActive &&
-        d.openTime.hour == mon.openTime.hour &&
-        d.openTime.minute == mon.openTime.minute &&
-        d.closeTime.hour == mon.closeTime.hour &&
-        d.closeTime.minute == mon.closeTime.minute);
+    final bool monToFriSame = [tue, wed, thu, fri].every(
+      (d) =>
+          d.isActive == mon.isActive &&
+          d.openTime.hour == mon.openTime.hour &&
+          d.openTime.minute == mon.openTime.minute &&
+          d.closeTime.hour == mon.closeTime.hour &&
+          d.closeTime.minute == mon.closeTime.minute,
+    );
 
-    final bool satSameAsMon = sat.isActive == mon.isActive &&
+    final bool satSameAsMon =
+        sat.isActive == mon.isActive &&
         sat.openTime.hour == mon.openTime.hour &&
         sat.openTime.minute == mon.openTime.minute &&
         sat.closeTime.hour == mon.closeTime.hour &&
@@ -1930,7 +2367,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.schedule_outlined, color: primaryColor, size: 20),
+                    Icon(
+                      Icons.schedule_outlined,
+                      color: primaryColor,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -1952,7 +2393,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 borderRadius: BorderRadius.circular(8),
                 onTap: () => _openBusinessHoursScreen(context),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       Icon(Icons.edit_outlined, size: 15, color: primaryColor),
@@ -1974,15 +2418,50 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           ),
           const SizedBox(height: 12),
           if (monToFriSame && satSameAsMon && mon.isActive) ...[
-            _buildScheduleRow('Lunes a Sábado', mon.formattedRange, primaryColor, onSurfaceColor, isDark, false),
+            _buildScheduleRow(
+              'Lunes a Sábado',
+              mon.formattedRange,
+              primaryColor,
+              onSurfaceColor,
+              isDark,
+              false,
+            ),
             const SizedBox(height: 8),
-            _buildScheduleRow('Domingo', sun.formattedRange, primaryColor, onSurfaceColor, isDark, !sun.isActive),
+            _buildScheduleRow(
+              'Domingo',
+              sun.formattedRange,
+              primaryColor,
+              onSurfaceColor,
+              isDark,
+              !sun.isActive,
+            ),
           ] else if (monToFriSame && mon.isActive) ...[
-            _buildScheduleRow('Lunes a Viernes', mon.formattedRange, primaryColor, onSurfaceColor, isDark, false),
+            _buildScheduleRow(
+              'Lunes a Viernes',
+              mon.formattedRange,
+              primaryColor,
+              onSurfaceColor,
+              isDark,
+              false,
+            ),
             const SizedBox(height: 8),
-            _buildScheduleRow('Sábado', sat.formattedRange, primaryColor, onSurfaceColor, isDark, !sat.isActive),
+            _buildScheduleRow(
+              'Sábado',
+              sat.formattedRange,
+              primaryColor,
+              onSurfaceColor,
+              isDark,
+              !sat.isActive,
+            ),
             const SizedBox(height: 8),
-            _buildScheduleRow('Domingo', sun.formattedRange, primaryColor, onSurfaceColor, isDark, !sun.isActive),
+            _buildScheduleRow(
+              'Domingo',
+              sun.formattedRange,
+              primaryColor,
+              onSurfaceColor,
+              isDark,
+              !sun.isActive,
+            ),
           ] else ...[
             for (int i = 0; i < weekly.length; i++) ...[
               if (i > 0) const SizedBox(height: 8),
@@ -2055,7 +2534,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     Color onSurfaceVariantColor,
     bool isDark,
   ) {
-    final String location = (UserSession.streetAddress != null && UserSession.streetAddress!.isNotEmpty)
+    final String location =
+        (UserSession.streetAddress != null &&
+            UserSession.streetAddress!.isNotEmpty)
         ? '${UserSession.streetAddress}, ${UserSession.state ?? ""}, ${UserSession.country ?? ""}'
         : 'Valle de Santiago, Guanajuato, México';
 
@@ -2114,17 +2595,25 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                     fit: BoxFit.cover,
                   ),
                   Container(color: Colors.black.withValues(alpha: 0.1)),
-                  const Center(child: Icon(Icons.location_on, color: Colors.red, size: 32)),
+                  const Center(
+                    child: Icon(Icons.location_on, color: Colors.red, size: 32),
+                  ),
                   Positioned(
                     bottom: 8,
                     right: 8,
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.grey[900]!.withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.8),
+                        color: isDark
+                            ? Colors.grey[900]!.withValues(alpha: 0.8)
+                            : Colors.white.withValues(alpha: 0.8),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Icon(Icons.open_in_new, size: 16, color: isDark ? Colors.white : Colors.black54),
+                      child: Icon(
+                        Icons.open_in_new,
+                        size: 16,
+                        color: isDark ? Colors.white : Colors.black54,
+                      ),
                     ),
                   ),
                 ],
@@ -2164,7 +2653,7 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           itemBuilder: (context, index) {
             final p = _myProducts[index];
             final bool isMostSold = p['isMostSold'] ?? false;
-            
+
             final Widget cardContent = Container(
               decoration: BoxDecoration(
                 color: cardBgColor,
@@ -2194,7 +2683,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                           height: 120,
                           width: double.infinity,
                           child: Image(
-                            image: _loadImage(p['image'] ?? '', 'assets/images/Foto Sin perfil Proveedor.png'),
+                            image: _loadImage(
+                              p['image'] ?? '',
+                              'assets/images/Foto Sin perfil Proveedor.png',
+                            ),
                             fit: BoxFit.cover,
                           ),
                         ),
@@ -2217,11 +2709,18 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                                 ),
                               ],
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: const [
-                                Icon(Icons.emoji_events, size: 12, color: Colors.white),
+                                Icon(
+                                  Icons.emoji_events,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
                                 SizedBox(width: 4),
                                 Text(
                                   'MÁS VENDIDO',
@@ -2249,20 +2748,25 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                           children: [
                             Builder(
                               builder: (context) {
-                                final String qual = (p['quality'] ?? 'PRIMERA').toString().toUpperCase();
+                                final String qual = (p['quality'] ?? 'PRIMERA')
+                                    .toString()
+                                    .toUpperCase();
                                 final Color qBg = qual == 'PRIMERA'
                                     ? const Color(0xFFDCE9E5)
                                     : qual == 'SEGUNDA'
-                                        ? const Color(0xFFFFF4E5)
-                                        : const Color(0xFFFDEDED);
+                                    ? const Color(0xFFFFF4E5)
+                                    : const Color(0xFFFDEDED);
                                 final Color qText = qual == 'PRIMERA'
                                     ? const Color(0xFF016042)
                                     : qual == 'SEGUNDA'
-                                        ? const Color(0xFFFF9A04)
-                                        : const Color(0xFFF44336);
+                                    ? const Color(0xFFFF9A04)
+                                    : const Color(0xFFF44336);
 
                                 return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: qBg,
                                     borderRadius: BorderRadius.circular(8),
@@ -2283,7 +2787,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                             const Spacer(),
                             Row(
                               children: [
-                                const Icon(Icons.star, color: Colors.amber, size: 14),
+                                const Icon(
+                                  Icons.star,
+                                  color: Colors.amber,
+                                  size: 14,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${p['rating'] ?? 5.0}',
@@ -2311,7 +2819,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                         Row(
                           children: [
                             if (isMostSold) ...[
-                              const Icon(Icons.emoji_events_outlined, color: Color(0xFFFFB300), size: 18),
+                              const Icon(
+                                Icons.emoji_events_outlined,
+                                color: Color(0xFFFFB300),
+                                size: 18,
+                              ),
                               const SizedBox(width: 6),
                             ],
                             Expanded(
@@ -2343,12 +2855,19 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF00462f).withValues(alpha: 0.07),
+                                color: const Color(
+                                  0xFF00462f,
+                                ).withValues(alpha: 0.07),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: const Color(0xFF00462f).withValues(alpha: 0.18),
+                                  color: const Color(
+                                    0xFF00462f,
+                                  ).withValues(alpha: 0.18),
                                   width: 1,
                                 ),
                               ),
@@ -2481,7 +3000,10 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                 borderRadius: BorderRadius.circular(8),
                 onTap: () => _openSellerPoliciesScreen(context),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       Icon(Icons.edit_outlined, size: 15, color: primaryColor),
@@ -2515,7 +3037,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF00462f)),
+        const Icon(
+          Icons.check_circle_outline,
+          size: 16,
+          color: Color(0xFF00462f),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -2604,7 +3130,11 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             border: hasBorder
-                ? Border(bottom: BorderSide(color: isDark ? Colors.grey[800]! : Colors.grey[100]!))
+                ? Border(
+                    bottom: BorderSide(
+                      color: isDark ? Colors.grey[800]! : Colors.grey[100]!,
+                    ),
+                  )
                 : null,
           ),
           child: Row(
@@ -2662,51 +3192,95 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       buttonIcon = const VerifiedBadge(size: 16, showWhiteCircle: true);
       actionColor = VerifiedBadge.verifiedBlue;
       title = 'Insignia de Negocio Verificado Activa';
-      description = 'Tu comercio cuenta con acreditación oficial de RNC (${UserSession.verifiedRncNumber ?? "Activo"}) y estatus DGII regularizado.';
+      description =
+          'Tu comercio cuenta con acreditación oficial de RNC (${UserSession.verifiedRncNumber ?? "Activo"}) y estatus DGII regularizado.';
       actionLabel = 'Ver Acreditación';
     } else if (isPending) {
-      badgeBg = isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFFFBEB);
+      badgeBg = isDark
+          ? const Color(0xFF78350F).withValues(alpha: 0.3)
+          : const Color(0xFFFFFBEB);
       borderColor = const Color(0xFFF59E0B).withValues(alpha: 0.5);
       leadingWidget = Container(
         width: 36,
         height: 36,
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: const Icon(Icons.hourglass_top_rounded, color: Color(0xFFD97706), size: 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.hourglass_top_rounded,
+          color: Color(0xFFD97706),
+          size: 20,
+        ),
       );
-      buttonIcon = const Icon(Icons.hourglass_top_rounded, size: 16, color: Color(0xFFD97706));
+      buttonIcon = const Icon(
+        Icons.hourglass_top_rounded,
+        size: 16,
+        color: Color(0xFFD97706),
+      );
       actionColor = const Color(0xFFD97706);
       title = 'Verificación en Proceso de Revisión';
-      description = 'Tus documentos están siendo validados. No podrás enviar otra solicitud hasta recibir una respuesta de revisión.';
+      description =
+          'Tus documentos están siendo validados. No podrás enviar otra solicitud hasta recibir una respuesta de revisión.';
       actionLabel = 'Consultar Estado';
     } else if (isLockedOut) {
-      badgeBg = isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.3) : const Color(0xFFFEF2F2);
+      badgeBg = isDark
+          ? const Color(0xFF7F1D1D).withValues(alpha: 0.3)
+          : const Color(0xFFFEF2F2);
       borderColor = const Color(0xFFEF4444).withValues(alpha: 0.5);
       leadingWidget = Container(
         width: 36,
         height: 36,
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: const Icon(Icons.lock_clock_rounded, color: Color(0xFFDC2626), size: 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.lock_clock_rounded,
+          color: Color(0xFFDC2626),
+          size: 20,
+        ),
       );
-      buttonIcon = const Icon(Icons.lock_clock_rounded, size: 16, color: Color(0xFFDC2626));
+      buttonIcon = const Icon(
+        Icons.lock_clock_rounded,
+        size: 16,
+        color: Color(0xFFDC2626),
+      );
       actionColor = const Color(0xFFDC2626);
       final days = UserSession.lockoutDaysRemaining;
       title = 'Verificación Bloqueada por 30 Días';
-      description = 'Has alcanzado 3 intentos rechazados. Por seguridad, podrás solicitar una nueva verificación en $days días.';
+      description =
+          'Has alcanzado 3 intentos rechazados. Por seguridad, podrás solicitar una nueva verificación en $days días.';
       actionLabel = 'Consultar Bloqueo ($days días)';
     } else if (isRejected) {
-      badgeBg = isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.3) : const Color(0xFFFEF2F2);
+      badgeBg = isDark
+          ? const Color(0xFF7F1D1D).withValues(alpha: 0.3)
+          : const Color(0xFFFEF2F2);
       borderColor = const Color(0xFFEF4444).withValues(alpha: 0.5);
       leadingWidget = Container(
         width: 36,
         height: 36,
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.error_outline_rounded,
+          color: Color(0xFFDC2626),
+          size: 20,
+        ),
       );
-      buttonIcon = const Icon(Icons.refresh_rounded, size: 16, color: Color(0xFFDC2626));
+      buttonIcon = const Icon(
+        Icons.refresh_rounded,
+        size: 16,
+        color: Color(0xFFDC2626),
+      );
       actionColor = const Color(0xFFDC2626);
       final count = UserSession.verificationRejectionCount;
       title = 'Solicitud Requiere Corrección ($count/3)';
-      description = UserSession.verificationRejectionReason ?? 'Hubo observaciones en los documentos fiscales presentados.';
+      description =
+          UserSession.verificationRejectionReason ??
+          'Hubo observaciones en los documentos fiscales presentados.';
       actionLabel = 'Reintentar Solicitud';
     } else {
       badgeBg = isDark ? const Color(0xFF0C2438) : const Color(0xFFF0F9FF);
@@ -2715,7 +3289,8 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
       buttonIcon = const VerifiedBadge(size: 16, showWhiteCircle: true);
       actionColor = VerifiedBadge.verifiedBlue;
       title = 'Insignia Oficial de Negocio Verificado';
-      description = 'Solicita la insignia de verificado para tu negocio, asi obtienes preferencias y máxima visibilidad ante compradores.';
+      description =
+          'Solicita la insignia de verificado para tu negocio, asi obtienes preferencias y máxima visibilidad ante compradores.';
       actionLabel = 'Solicitar Insignia';
     }
 
@@ -2795,7 +3370,9 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: borderColor),
                 backgroundColor: badgeBg,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 10),
               ),
             ),
@@ -2822,13 +3399,16 @@ class AnimatedGlowingBorder extends StatefulWidget {
   State<AnimatedGlowingBorder> createState() => _AnimatedGlowingBorderState();
 }
 
-class _AnimatedGlowingBorderState extends State<AnimatedGlowingBorder> with SingleTickerProviderStateMixin {
+class _AnimatedGlowingBorderState extends State<AnimatedGlowingBorder>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
-    final isTest = WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final isTest = WidgetsBinding.instance.runtimeType.toString().contains(
+      'Test',
+    );
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 4),
@@ -2855,7 +3435,9 @@ class _AnimatedGlowingBorderState extends State<AnimatedGlowingBorder> with Sing
             borderRadius: widget.borderRadius,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFF6F08).withValues(alpha: 0.18 + 0.08 * glowPulse),
+                color: const Color(
+                  0xFFFF6F08,
+                ).withValues(alpha: 0.18 + 0.08 * glowPulse),
                 blurRadius: 10 + 4 * glowPulse,
                 spreadRadius: 1 + 1 * glowPulse,
                 offset: const Offset(0, 4),
@@ -2871,7 +3453,9 @@ class _AnimatedGlowingBorderState extends State<AnimatedGlowingBorder> with Sing
             child: Padding(
               padding: EdgeInsets.all(widget.borderWidth),
               child: ClipRRect(
-                borderRadius: widget.borderRadius - BorderRadius.all(Radius.circular(widget.borderWidth)),
+                borderRadius:
+                    widget.borderRadius -
+                    BorderRadius.all(Radius.circular(widget.borderWidth)),
                 child: widget.child,
               ),
             ),

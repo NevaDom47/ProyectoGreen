@@ -3,108 +3,25 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:ui';
 import '../theme/app_theme.dart';
+import '../services/negotiation_closure_service.dart';
+import '../services/reviews_service.dart';
 import '../services/user_session.dart';
 
 class MyReviewsScreen extends StatefulWidget {
   const MyReviewsScreen({super.key});
 
-  // Global/Static tracker for pending buyer reviews
-  static final List<Map<String, dynamic>> pendingReviews = [
-    {
-      'orderId': '#NEG-00001',
-      'negotiationId': 'NEG-00001',
-      'productName': 'Tomates Heirloom',
-      'vendor': 'Finca La Esperanza',
-      'vendorVerified': true,
-      'imageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK1u8etbY5cHiRod_Fsz0_cuGTPBYf1Kj3M9WWtxHKJPGQ80EV82hmsmCV_Gt93yIiAAYRrHcpjpcGQvWY6oCOXHF5JcfmhpwXq5fj6OyrK4y_GaFvJgKHtBGGRbV3fH5b06o4tW0WeCL9448PUxQhHSfSX58eVK_lx7JUhms8WnRMbpDqcWul-oB60GyFZHNBDb6ouVvsT47SpGzBpuWhNyUDtZ7iBTFmBGB6DtwzTd28a4GMKjluGv3yihiGBfs1OZehh14Ktak',
-      'completedDate': '24 de Mayo, 2026',
-      'finalPrice': '\$1.80/kg',
-      'originalPrice': '\$2.20/kg',
-      'quantity': '150 kg',
-      'totalAmount': '\$270.00',
-      'savings': '\$60.00',
-      'deliveryMethod': 'Entrega directa en bodega',
-      'paymentTerms': 'Contra entrega • Factura aprobada',
-      'daysSinceCompleted': 4, // >= 3 -> Habilitado para reseñar
-    },
-    {
-      'orderId': '#NEG-00002',
-      'negotiationId': 'NEG-00002',
-      'productName': 'Miel Silvestre',
-      'vendor': 'Apicultura Los Pinos',
-      'vendorVerified': true,
-      'imageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCXVjjLbAdq-qPVQ_4K3NOYusCymD1EzqS1kC-Lo2r8QtaXyo5pkWNSGVhL5GRtQdbQGSokSKklmFZQkqOdUI4YyvMbTzXiN4AXEBPr5cPtwmDPhu-Xq-fe5DmDEQ7bb12IupTY6GlguVCGhQguSo9BlaDDC8cklW1Mk-PM8CK-6xz9XhSIfBgoT5YJi9nx55BRZ0yONRnrZSQ4Xft817qS_jLiuOtjEbCKVWGb-EVrUn1Ker8c_Z-DsulYXVud8E41W1UHegQnM4Q',
-      'completedDate': '18 de Mayo, 2026',
-      'finalPrice': '\$8.50/frasco',
-      'originalPrice': '\$10.00/frasco',
-      'quantity': '20 frascos',
-      'totalAmount': '\$170.00',
-      'savings': '\$30.00',
-      'deliveryMethod': 'Envío asegurado en cajas especiales',
-      'paymentTerms': 'Transferencia bancaria previa',
-      'daysSinceCompleted': 1, // < 3 -> Bloqueado (faltan 2 días)
-    },
-    {
-      'orderId': '#NEG-00003',
-      'negotiationId': 'NEG-00003',
-      'productName': 'Queso Curado',
-      'vendor': 'Lácteos del Valle',
-      'vendorVerified': true,
-      'imageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDjdenPCC0s2roiOH2l6Sz2N-rAy2Z5-g76EAQ8oY8i6fZ5WyY2RRz3m5HRw-qieLTCWthbVvW_NkOtrz91LyjbwmmFV3VWJCDt0pchBuJrLF59mdAp64Rn-cCXRH2AIoNWH4L9A2VYArB1_irCME483PC-rXFcRaoC0hmqStlNSBMRqPK9gbl78IDP5FVW173bEhD9BhIOUJQeqA2wimkZJkE_AjWeDrXQdWreMOCFy5wZuNYYGotHD0NLXVKdDdHHms4qWYhrVOc',
-      'completedDate': '12 de Mayo, 2026',
-      'finalPrice': '\$12.00/pieza',
-      'originalPrice': '\$14.50/pieza',
-      'quantity': '15 piezas',
-      'totalAmount': '\$180.00',
-      'savings': '\$37.50',
-      'deliveryMethod': 'Cadena de frío controlada',
-      'paymentTerms': 'Crédito a 15 días tras recepción',
-      'daysSinceCompleted': 2, // < 3 -> Bloqueado (falta 1 día)
-    },
-  ];
+  // Trackers compartidos vía ReviewsService (sincronizados con cierre de negociaciones)
+  static List<Map<String, dynamic>> get pendingReviews =>
+      ReviewsService.instance.buyerPendingReviewItems;
 
-  // Tracker for provider pending reviews (buyer reviews awaiting seller's response)
-  static final List<Map<String, dynamic>> providerPendingReviews = [
-    {
-      'orderId': '#NEG-00004',
-      'negotiationId': 'NEG-00004',
-      'productName': 'Cesta de Verduras Mixtas',
-      'buyer': 'Mariana Ortiz',
-      'buyerAvatar': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDkExJjnogapAzYJSb7dQcgEWoBPwi2xrSMgswCUDDdVdRIXBZrVUKFDHMFPh8uh9DUS0PoOVg9IrZX3QGXegq2vzNujlg8qkX9oTAilz4-qbfjAC8xvPkNtl_X5ZFNpvFUAB6cbjL0rQECyadtUul-xcUGi73dT-_8e1Rr3QDvasFOTid1uiY8_3qwe0DHWwWnt-yKwa_USTLTgTbZYGYoRW7zLXOSazPfHD2Ouw_9Onw8CMHvzMiClYcBiFiabXucIHwkS4Ts75c',
-      'timeAgo': 'Hace 2 días',
-      'completedDate': '10 de Mayo, 2026',
-      'finalPrice': '\$25.00/cesta',
-      'quantity': '2 cestas',
-      'totalAmount': '\$50.00',
-      'rating': 5,
-      'tags': ['Excelente calidad', 'Frescura garantizada', 'Empaque cuidadoso'],
-      'comment': 'Excelente calidad, todo muy fresco. Los pimientos estaban espectaculares y el empaque muy cuidadoso.',
-      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK1u8etbY5cHiRod_Fsz0_cuGTPBYf1Kj3M9WWtxHKJPGQ80EV82hmsmCV_Gt93yIiAAYRrHcpjpcGQvWY6oCOXHF5JcfmhpwXq5fj6OyrK4y_GaFvJgKHtBGGRbV3fH5b06o4tW0WeCL9448PUxQhHSfSX58eVK_lx7JUhms8WnRMbpDqcWul-oB60GyFZHNBDb6ouVvsT47SpGzBpuWhNyUDtZ7iBTFmBGB6DtwzTd28a4GMKjluGv3yihiGBfs1OZehh14Ktak',
-      'producerReply': null,
-    },
-  ];
+  static List<Map<String, dynamic>> get buyerCompletedReviews =>
+      ReviewsService.instance.buyerCompletedReviewItems;
 
-  // Tracker for provider completed reviews (buyer reviews already responded to)
-  static final List<Map<String, dynamic>> providerCompletedReviews = [
-    {
-      'orderId': '#NEG-00005',
-      'negotiationId': 'NEG-00005',
-      'productName': 'Aceite de Oliva Virgen Extra',
-      'buyer': 'Carlos Ruiz',
-      'buyerAvatar': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDP2SAhDf3xiSDi_M640MlgD1SQS_efXAy3Nge5f61w_PC0JqfPVQnJ_kzRN9OgQrCitc4c0LnJKeKKJHU00mVz4zapAJiBALXB2tF9-vkiIl8iYScPOcNMZwg2qMrHJfOf4och7hchrTrvSDLEMP3wTPctSP4iDgSaaRlygMLAx9hQgab4WuZ3LM2naJkAN4LC7H4CrZZrEyxehsOObIA6mq_8FYKPBB7xwkEQ9p6uL63m30AzftO3X0FNrF6k_45fChAU1ky479Y',
-      'timeAgo': 'Hace 1 mes',
-      'completedDate': '28 de Abril, 2026',
-      'finalPrice': '\$14.00/botella',
-      'quantity': '5 botellas',
-      'totalAmount': '\$70.00',
-      'rating': 4,
-      'tags': ['Buen sabor', 'Puntualidad'],
-      'comment': 'Muy buen sabor, intenso y con toques frutales. Ideal para ensaladas.',
-      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCXVjjLbAdq-qPVQ_4K3NOYusCymD1EzqS1kC-Lo2r8QtaXyo5pkWNSGVhL5GRtQdbQGSokSKklmFZQkqOdUI4YyvMbTzXiN4AXEBPr5cPtwmDPhu-Xq-fe5DmDEQ7bb12IupTY6GlguVCGhQguSo9BlaDDC8cklW1Mk-PM8CK-6xz9XhSIfBgoT5YJi9nx55BRZ0yONRnrZSQ4Xft817qS_jLiuOtjEbCKVWGb-EVrUn1Ker8c_Z-DsulYXVud8E41W1UHegQnM4Q',
-      'producerReply': '¡Muchas gracias Carlos! Cuidamos cada detalle en la prensa de las olivas para garantizar ese perfil frutal único. - Huerta San Miguel',
-      'replyDate': 'Hace 3 semanas',
-    },
-  ];
+  static List<Map<String, dynamic>> get providerPendingReviews =>
+      ReviewsService.instance.providerPendingReviewItems;
+
+  static List<Map<String, dynamic>> get providerCompletedReviews =>
+      ReviewsService.instance.providerCompletedReviewItems;
 
   static int get pendingReviewsCount => UserSession.selectedRole == 'proveedor'
       ? providerPendingReviews.length
@@ -120,6 +37,40 @@ class MyReviewsScreen extends StatefulWidget {
     return '#NEG-$str';
   }
 
+  static Widget buildAdaptiveImage(
+    dynamic rawPath, {
+    required double width,
+    required double height,
+    required bool isDark,
+    IconData fallbackIcon = Icons.broken_image,
+  }) {
+    final path = (rawPath ?? '').toString().trim();
+    Widget fallback() => Container(
+          width: width,
+          height: height,
+          color: isDark ? AppTheme.slate700 : AppTheme.slate200,
+          child: Icon(fallbackIcon, size: 20, color: Colors.grey),
+        );
+
+    if (path.isEmpty) return fallback();
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback(),
+      );
+    }
+    return Image.network(
+      path,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback(),
+    );
+  }
+
   @override
   State<MyReviewsScreen> createState() => _MyReviewsScreenState();
 }
@@ -129,50 +80,19 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  // Completed reviews state
-  final List<Map<String, dynamic>> _completedReviews = [
-    {
-      'orderId': '#NEG-00004',
-      'negotiationId': 'NEG-00004',
-      'productName': 'Cesta de Verduras Mixtas',
-      'vendor': 'Huerta San Miguel',
-      'vendorVerified': true,
-      'timeAgo': 'Hace 2 semanas',
-      'completedDate': '10 de Mayo, 2026',
-      'finalPrice': '\$25.00/cesta',
-      'originalPrice': '\$30.00/cesta',
-      'quantity': '2 cestas',
-      'totalAmount': '\$50.00',
-      'rating': 5,
-      'tags': ['Excelente calidad', 'Frescura garantizada', 'Empaque cuidadoso'],
-      'comment': 'Excelente calidad, todo muy fresco. Los pimientos estaban espectaculares y el empaque muy cuidadoso.',
-      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK1u8etbY5cHiRod_Fsz0_cuGTPBYf1Kj3M9WWtxHKJPGQ80EV82hmsmCV_Gt93yIiAAYRrHcpjpcGQvWY6oCOXHF5JcfmhpwXq5fj6OyrK4y_GaFvJgKHtBGGRbV3fH5b06o4tW0WeCL9448PUxQhHSfSX58eVK_lx7JUhms8WnRMbpDqcWul-oB60GyFZHNBDb6ouVvsT47SpGzBpuWhNyUDtZ7iBTFmBGB6DtwzTd28a4GMKjluGv3yihiGBfs1OZehh14Ktak',
-      'userPhotoUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDkExJjnogapAzYJSb7dQcgEWoBPwi2xrSMgswCUDDdVdRIXBZrVUKFDHMFPh8uh9DUS0PoOVg9IrZX3QGXegq2vzNujlg8qkX9oTAilz4-qbfjAC8xvPkNtl_X5ZFNpvFUAB6cbjL0rQECyadtUul-xcUGi73dT-_8e1Rr3QDvasFOTid1uiY8_3qwe0DHWwWnt-yKwa_USTLTgTbZYGYoRW7zLXOSazPfHD2Ouw_9Onw8CMHvzMiClYcBiFiabXucIHwkS4Ts75c',
-      'producerReply': '¡Muchas gracias por tu comentario! Nos alegra mucho saber que disfrutaste la frescura de nuestra cosecha. Trabajamos con mucho cariño para que cada empaque llegue perfecto a tu mesa. - Huerta San Miguel',
-    },
-    {
-      'orderId': '#NEG-00005',
-      'negotiationId': 'NEG-00005',
-      'productName': 'Aceite de Oliva Virgen Extra',
-      'vendor': 'Olivar Los Cerezos',
-      'vendorVerified': true,
-      'timeAgo': 'Hace 1 mes',
-      'completedDate': '28 de Abril, 2026',
-      'finalPrice': '\$14.00/botella',
-      'originalPrice': '\$16.50/botella',
-      'quantity': '5 botellas',
-      'totalAmount': '\$70.00',
-      'rating': 4,
-      'tags': ['Buen sabor', 'Puntualidad'],
-      'comment': 'Muy buen sabor, intenso y con toques frutales. Ideal para ensaladas.',
-      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCXVjjLbAdq-qPVQ_4K3NOYusCymD1EzqS1kC-Lo2r8QtaXyo5pkWNSGVhL5GRtQdbQGSokSKklmFZQkqOdUI4YyvMbTzXiN4AXEBPr5cPtwmDPhu-Xq-fe5DmDEQ7bb12IupTY6GlguVCGhQguSo9BlaDDC8cklW1Mk-PM8CK-6xz9XhSIfBgoT5YJi9nx55BRZ0yONRnrZSQ4Xft817qS_jLiuOtjEbCKVWGb-EVrUn1Ker8c_Z-DsulYXVud8E41W1UHegQnM4Q',
-      'userPhotoUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDP2SAhDf3xiSDi_M640MlgD1SQS_efXAy3Nge5f61w_PC0JqfPVQnJ_kzRN9OgQrCitc4c0LnJKeKKJHU00mVz4zapAJiBALXB2tF9-vkiIl8iYScPOcNMZwg2qMrHJfOf4och7hchrTrvSDLEMP3wTPctSP4iDgSaaRlygMLAx9hQgab4WuZ3LM2naJkAN4LC7H4CrZZrEyxehsOObIA6mq_8FYKPBB7xwkEQ9p6uL63m30AzftO3X0FNrF6k_45fChAU1ky479Y',
-      'producerReply': null,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    ReviewsService.instance.reviewsRevision.addListener(_onReviewsUpdated);
+  }
+
+  void _onReviewsUpdated() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    ReviewsService.instance.reviewsRevision.removeListener(_onReviewsUpdated);
     _searchController.dispose();
     super.dispose();
   }
@@ -185,7 +105,7 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
 
   List<Map<String, dynamic>> get _completedSource => _isProvider
       ? MyReviewsScreen.providerCompletedReviews
-      : _completedReviews;
+      : MyReviewsScreen.buyerCompletedReviews;
 
   List<Map<String, dynamic>> get _filteredPendingList {
     if (_searchQuery.trim().isEmpty) return _pendingSource;
@@ -815,17 +735,11 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                 },
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
+                  child: MyReviewsScreen.buildAdaptiveImage(
                     item['imageUrl'],
                     width: 84,
                     height: 84,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 84,
-                      height: 84,
-                      color: isDark ? AppTheme.slate700 : AppTheme.slate200,
-                      child: const Icon(Icons.broken_image, color: Colors.grey),
-                    ),
+                    isDark: isDark,
                   ),
                 ),
               ),
@@ -982,7 +896,7 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
           const SizedBox(height: 14),
 
           // 3-Day Rule check for review unlocking
-          if ((item['daysSinceCompleted'] ?? 4) < 3) ...[
+          if (item['allowImmediateReview'] != true && (item['daysSinceCompleted'] ?? 4) < 3) ...[
             Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1036,7 +950,7 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
 
               // Main CTA Button
               Expanded(
-                child: ((item['daysSinceCompleted'] ?? 4) >= 3)
+                child: (item['allowImmediateReview'] == true || (item['daysSinceCompleted'] ?? 4) >= 3)
                     ? ElevatedButton.icon(
                         onPressed: () => _showWriteReviewBottomSheet(item),
                         icon: const Icon(Icons.rate_review_outlined, size: 16, color: Colors.white),
@@ -1210,17 +1124,11 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                 },
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
+                  child: MyReviewsScreen.buildAdaptiveImage(
                     item['productImageUrl'],
                     width: 50,
                     height: 50,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 50,
-                      height: 50,
-                      color: isDark ? AppTheme.slate700 : AppTheme.slate200,
-                      child: const Icon(Icons.broken_image, size: 20),
-                    ),
+                    isDark: isDark,
                   ),
                 ),
               ),
@@ -2080,10 +1988,17 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                               final messenger = ScaffoldMessenger.of(context);
                               Navigator.pop(modalCtx);
                               setState(() {
-                                item['producerReply'] = text;
-                                item['replyDate'] = 'Recién respondido';
-                                MyReviewsScreen.providerPendingReviews.remove(item);
-                                MyReviewsScreen.providerCompletedReviews.insert(0, item);
+                                ReviewsService.instance.submitProviderReplyEntry(
+                                  item: item,
+                                  replyText: text,
+                                );
+                                final orderKey =
+                                    (item['orderId'] ?? item['negotiationId'] ?? '')
+                                        .toString();
+                                if (orderKey.isNotEmpty) {
+                                  NegotiationClosureService.instance
+                                      .markProviderReplyCompleted(orderKey);
+                                }
                               });
                               messenger.showSnackBar(
                                 SnackBar(
@@ -2196,17 +2111,11 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.network(
+                        child: MyReviewsScreen.buildAdaptiveImage(
                           item['imageUrl'],
                           width: 52,
                           height: 52,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            width: 52,
-                            height: 52,
-                            color: isDark ? AppTheme.slate700 : AppTheme.slate200,
-                            child: const Icon(Icons.broken_image, size: 20),
-                          ),
+                          isDark: isDark,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2273,7 +2182,7 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: ((item['daysSinceCompleted'] ?? 4) >= 3)
+                    child: (item['allowImmediateReview'] == true || (item['daysSinceCompleted'] ?? 4) >= 3)
                         ? ElevatedButton.icon(
                             onPressed: () {
                               Navigator.pop(context);
@@ -2380,31 +2289,23 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
             child: WriteReviewDialogContent(
               item: item,
               onSubmitted: (rating, comment, tags, photoAttached) {
-                // Add simulated item to completed reviews
                 setState(() {
-                  _completedReviews.insert(0, {
-                    'orderId': item['orderId'],
-                    'negotiationId': item['negotiationId'],
-                    'productName': item['productName'],
-                    'vendor': item['vendor'],
-                    'vendorVerified': item['vendorVerified'] ?? true,
-                    'timeAgo': 'Ahora mismo',
-                    'completedDate': item['completedDate'] ?? 'Hoy',
-                    'finalPrice': item['finalPrice'] ?? '\$1.80/kg',
-                    'originalPrice': item['originalPrice'],
-                    'quantity': item['quantity'] ?? '150 kg',
-                    'totalAmount': item['totalAmount'] ?? '\$270.00',
-                    'rating': rating,
-                    'tags': tags,
-                    'comment': comment,
-                    'productImageUrl': item['imageUrl'],
-                    'userPhotoUrl': photoAttached
-                        ? 'https://lh3.googleusercontent.com/aida-public/AB6AXuAmMGAtTpTPkjMWwNJsge_OEQkQcXikr1fQs3EOJW2BYd391R1uLWOWTIkZ8cEljuOwkk4YqdaAE82pvoOIhudKNFsD_XX3OL73RZW_WKVXeqRuxjY5ub9SYSyJ34AW6wJxJ7ScNjlu57HMiPKY936qyAOwuEPwk5R_3_agxbB-FTknORFByNpWC7WZi8LYUewfP6H55vJ3FzOI_xvehALO31NPZK7Ce2I3Qk3Qjb_ckJ598nAZXoMaG0P-stXcC9CranJTnBZhg_4'
-                        : null,
-                    'producerReply': null,
-                  });
-                  // Remove from pending reviews
-                  MyReviewsScreen.pendingReviews.removeWhere((e) => e['orderId'] == item['orderId']);
+                  ReviewsService.instance.submitBuyerReviewEntry(
+                    item: item,
+                    rating: rating,
+                    comment: comment,
+                    tags: tags,
+                    photoAttached: photoAttached,
+                    buyerName: UserSession.fullName ?? item['buyer']?.toString(),
+                    buyerAvatar: UserSession.profilePictureUrl,
+                  );
+                  final orderKey =
+                      (item['orderId'] ?? item['negotiationId'] ?? '')
+                          .toString();
+                  if (orderKey.isNotEmpty) {
+                    NegotiationClosureService.instance
+                        .markBuyerReviewSubmitted(orderKey);
+                  }
                 });
 
                 // Toast feedback
@@ -2676,17 +2577,11 @@ class _WriteReviewDialogContentState extends State<WriteReviewDialogContent> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
+                  child: MyReviewsScreen.buildAdaptiveImage(
                     widget.item['imageUrl'],
                     width: 44,
                     height: 44,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 44,
-                      height: 44,
-                      color: Colors.grey[300],
-                      child: const Icon(Icons.broken_image, size: 20),
-                    ),
+                    isDark: isDark,
                   ),
                 ),
                 const SizedBox(width: 12),

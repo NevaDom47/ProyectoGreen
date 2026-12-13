@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../services/user_session.dart';
+import '../services/negotiation_closure_service.dart';
 import '../services/reviews_service.dart';
 import 'seller_policies_screen.dart';
 import 'business_hours_screen.dart';
@@ -1145,16 +1146,27 @@ class _MyProviderProfileScreenState extends State<MyProviderProfileScreen> {
                   onTap: () => context.push('/my-reviews'),
                 ),
                 const SizedBox(width: 8),
-                _buildBentoStatCard(
-                  '312',
-                  'NEGOCIACIONES',
-                  Icons.handshake_outlined,
-                  primaryColor,
-                  cardBgColor,
-                  onSurfaceColor,
-                  onSurfaceVariantColor,
-                  hintText: 'Ver tratos',
-                  onTap: () => context.push('/negotiations'),
+                ValueListenableBuilder<List<FinalizedNegotiationRecord>>(
+                  valueListenable: NegotiationClosureService.instance.recordsNotifier,
+                  builder: (context, records, _) {
+                    final realizedCount = records.length;
+                    final completedCount =
+                        NegotiationClosureService.instance.getProviderCompletedCount();
+                    final totalDisplayed = 312 + realizedCount;
+                    return _buildBentoStatCard(
+                      '$totalDisplayed',
+                      'NEGOCIACIONES',
+                      Icons.handshake_outlined,
+                      primaryColor,
+                      cardBgColor,
+                      onSurfaceColor,
+                      onSurfaceVariantColor,
+                      hintText: realizedCount > 0
+                          ? '$realizedCount realiz. • $completedCount compl.'
+                          : 'Ver tratos',
+                      onTap: () => context.push('/negotiations'),
+                    );
+                  },
                 ),
               ],
             ),

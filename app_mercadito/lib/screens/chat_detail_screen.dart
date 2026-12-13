@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lottie/lottie.dart';
+import 'package:printing/printing.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/global_state.dart';
@@ -11,6 +14,8 @@ import '../models/coupon_model.dart';
 import '../services/chat_service.dart';
 import '../services/coupons_service.dart';
 import '../services/image_verification_service.dart';
+import '../services/negotiation_closure_service.dart';
+import '../services/pdf_invoice_service.dart';
 import '../services/reviews_service.dart';
 import '../services/sound_service.dart';
 import '../services/user_session.dart';
@@ -112,6 +117,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
   late Animation<double> _floatAnimation;
 
   bool _isChatLocked = false;
+  bool _isNegotiationCancelled = false;
+  bool _isNegotiationFinalized = false;
+  bool _hasRestoredOrReopenedHistory = false;
+  bool _isSyncingToChatService = false;
+  FinalizedNegotiationRecord? _finalizedRecord;
+  bool _showSuccessOverlay = false;
+  Timer? _successOverlayTimer;
   String? _cancellationReason;
   bool _showResponseTimeBanner = true;
 
@@ -164,6 +176,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
   late String _productName;
   late String _productCategory;
   late String _productSku;
+  late String _productQuality;
   late List<String> _productTags;
   late String _productImage;
   late String _productUnit;
@@ -341,7 +354,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     _floatController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
+    );
+    if (!_isNegotiationFinalized) {
+      _floatController.repeat(reverse: true);
+    }
     
     _floatAnimation = Tween<double>(begin: -4.0, end: 4.0).animate(
       CurvedAnimation(parent: _floatController, curve: Curves.easeInOut),
@@ -351,6 +367,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     _msgController.addListener(_onTextChanged);
     _typingUsersNotifier.addListener(_onTypingUsersChanged);
     ChatService.instance.blockedChatKeysNotifier.addListener(_onBlockedChatsChanged);
+    ChatService.instance.conversationUpdatesNotifier
+        .addListener(_onConversationStateUpdated);
+
+    if (widget.provider?['openSendProductSheet'] == true &&
+        (UserSession.isProvider || _isTalkingToBuyer) &&
+        !_isChatBlocked &&
+        !_isNegotiationFinalized) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showReopenChatWithProductSheet(context, isProviderMode: true);
+        }
+      });
+    }
   }
 
   void _onBlockedChatsChanged() {
@@ -359,63 +388,235 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     }
   }
 
-  void _initNegotiationProductState() {
-    final rawProduct = widget.provider?['product'];
-    if (rawProduct is Map<String, dynamic>) {
-      _productId = (rawProduct['id'] ?? 'prod_negociacion').toString();
-      _productName =
-          (rawProduct['name'] ?? 'Saco de Papas (50kg)').toString();
-      _productCategory = (rawProduct['category'] ?? 'General').toString();
-      _productSku = (rawProduct['sku'] ?? '').toString();
-      _productTags = (rawProduct['tags'] is List)
-          ? (rawProduct['tags'] as List).map((e) => e.toString()).toList()
-          : const [];
-      final img = (rawProduct['image'] ?? '').toString().trim();
-      _productImage = img.isNotEmpty ? img : _defaultProductImage;
-      _productUnit = normalizeProductUnit(rawProduct['unit'], fallback: 'saco');
-      final rawAvail = rawProduct['availableUnits'];
-      if (rawAvail is List && rawAvail.isNotEmpty) {
-        _productAvailableUnits = rawAvail
-            .map((e) => normalizeProductUnit(e))
-            .where((e) => e.isNotEmpty)
-            .toSet()
-            .toList();
-      } else {
-        _productAvailableUnits = {
-          _productUnit,
-          'Por Libra',
-          'Unidad',
-          'Saco',
-          'Caja',
-        }.toList();
-      }
-      _productCurrentPrice = parseProductPrice(rawProduct['price'], fallback: 2.00);
-      final orig = parseProductPrice(
-        rawProduct['originalPrice'],
-        fallback: _productCurrentPrice,
-      );
-      _productOriginalPrice = orig > 0 ? orig : _productCurrentPrice;
-      final qty = rawProduct['quantity'];
-      _productCurrentQuantity =
-          (qty is num && qty > 0) ? qty.toInt() : 1;
+  void _onConversationStateUpdated() {
+    if (!mounted || _isSyncingToChatService) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _applyExternalConversationUpdate();
+      });
+      return;
+    }
+    _applyExternalConversationUpdate();
+  }
 
-      if (widget.provider?['isNewNegotiation'] == true) {
+  void _applyExternalConversationUpdate() {
+    if (!mounted || _isSyncingToChatService) return;
+    final state = ChatService.instance.getConversationState(
+      chatId: _chatId,
+      counterpartName: providerName,
+    );
+    if (state == null) return;
+    final shouldSyncReopen =
+        !state.isCancelled && (_isNegotiationCancelled || _isChatLocked);
+    final shouldSyncCancel = state.isCancelled && !_isNegotiationCancelled;
+    if (!shouldSyncReopen && !shouldSyncCancel && state.activeProduct == null) {
+      return;
+    }
+
+    setState(() {
+      if (state.activeProduct != null && !state.isCancelled) {
+        _applyProductMapToState(state.activeProduct!);
+      }
+      if (widget.initialMessages == null && state.messages.isNotEmpty) {
         _messages
           ..clear()
-          ..add({
-            'id': 'msg_neg_init',
-            'isMe': true,
+          ..addAll(state.messages.map((m) => Map<String, dynamic>.from(m)));
+        _rebuildMaps();
+      }
+      _isNegotiationCancelled = state.isCancelled;
+      _isChatLocked = state.isCancelled || _isNegotiationFinalized;
+      _cancellationReason = state.cancellationReason;
+      if (!state.isCancelled && !_isNegotiationFinalized) {
+        _isProductCardVisible = true;
+      }
+    });
+  }
+
+  String get _currentSenderRoleTag =>
+      (UserSession.isProvider || _isTalkingToBuyer) ? 'provider' : 'buyer';
+
+  bool _resolveMessageIsMe(Map<String, dynamic> msg) {
+    final senderRole = msg['senderRole']?.toString().trim().toLowerCase();
+    if (senderRole == 'buyer' || senderRole == 'comprador') {
+      return !(UserSession.isProvider || _isTalkingToBuyer);
+    }
+    if (senderRole == 'provider' || senderRole == 'proveedor') {
+      return UserSession.isProvider || _isTalkingToBuyer;
+    }
+    return msg['isMe'] == true;
+  }
+
+  void _syncConversationSnapshotIfTracked() {
+    if (ChatService.instance.getConversationState(
+          chatId: _chatId,
+          counterpartName: providerName,
+        ) ==
+        null) {
+      return;
+    }
+    _isSyncingToChatService = true;
+    try {
+      ChatService.instance.saveConversationMessages(
+        chatId: _chatId,
+        counterpartName: providerName,
+        activeProduct: _buildCurrentProductMap(),
+        messages: _messages,
+      );
+    } finally {
+      _isSyncingToChatService = false;
+    }
+  }
+
+  Map<String, dynamic> _buildCurrentProductMap() {
+    return {
+      'id': _productId,
+      'name': _productName,
+      'category': _productCategory,
+      'sku': _productSku,
+      'quality': _productQuality,
+      'tags': List<String>.from(_productTags),
+      'image': _productImage,
+      'img': _productImage,
+      'unit': _productUnit,
+      'availableUnits': List<String>.from(_productAvailableUnits),
+      'price': _productCurrentPrice,
+      'originalPrice': _productOriginalPrice,
+      'quantity': _productCurrentQuantity,
+    };
+  }
+
+  void _applyProductMapToState(Map<String, dynamic> rawProduct) {
+    _productId = (rawProduct['id'] ?? 'prod_negociacion').toString();
+    _productName = (rawProduct['name'] ?? rawProduct['title'] ?? 'Saco de Papas (50kg)').toString();
+    _productCategory = (rawProduct['category'] ?? 'General').toString();
+    _productSku = (rawProduct['sku'] ?? '').toString();
+    _productQuality =
+        (rawProduct['quality'] ?? rawProduct['badge'] ?? 'Primera Calidad')
+            .toString();
+    _productTags = (rawProduct['tags'] is List)
+        ? (rawProduct['tags'] as List).map((e) => e.toString()).toList()
+        : const [];
+    final img = (rawProduct['image'] ?? rawProduct['img'] ?? '').toString().trim();
+    _productImage = img.isNotEmpty ? img : _defaultProductImage;
+    _productUnit = normalizeProductUnit(rawProduct['unit'], fallback: 'saco');
+    final rawAvail = rawProduct['availableUnits'];
+    if (rawAvail is List && rawAvail.isNotEmpty) {
+      _productAvailableUnits = rawAvail
+          .map((e) => normalizeProductUnit(e))
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+    } else {
+      _productAvailableUnits = {
+        _productUnit,
+        'Por Libra',
+        'Unidad',
+        'Saco',
+        'Caja',
+      }.toList();
+    }
+    _productCurrentPrice = parseProductPrice(rawProduct['price'], fallback: 2.00);
+    final orig = parseProductPrice(
+      rawProduct['originalPrice'],
+      fallback: _productCurrentPrice,
+    );
+    _productOriginalPrice = orig > 0 ? orig : _productCurrentPrice;
+    final qty = rawProduct['quantity'];
+    _productCurrentQuantity = (qty is num && qty > 0) ? qty.toInt() : 1;
+
+    if (_appliedCoupon != null) {
+      final recheck = CouponsService.instance.evaluateCouponForNegotiation(
+        coupon: _appliedCoupon!,
+        subtotal: _subtotalAmount,
+        productName: _productName,
+        category: _productCategory,
+        tags: _productTags,
+        sku: _productSku,
+        productId: _productId,
+      );
+      if (!recheck.isApplicable) {
+        _appliedCoupon = null;
+      }
+    }
+  }
+
+  void _initNegotiationProductState() {
+    final rawProduct = widget.provider?['product'];
+    final existingConv = ChatService.instance.getConversationState(
+      chatId: _chatId,
+      counterpartName: providerName,
+    );
+
+    if (rawProduct is Map<String, dynamic>) {
+      _applyProductMapToState(rawProduct);
+
+      if (widget.provider?['isNewNegotiation'] == true) {
+        if (existingConv != null &&
+            (existingConv.isCancelled || existingConv.messages.isNotEmpty)) {
+          if (widget.initialMessages == null &&
+              existingConv.messages.isNotEmpty) {
+            _messages
+              ..clear()
+              ..addAll(existingConv.messages
+                  .map((m) => Map<String, dynamic>.from(m)));
+          }
+          _messages.add({
+            'id': 'msg_reopened_${_generateId()}',
+            'isMe': false,
+            'type': 'system_reopened',
+            'reopenBy': 'buyer',
+            'productName': _productName,
+            'message':
+                'Se inició una nueva negociación con $providerName. El chat vuelve a estar disponible.',
+            'time': _formatCurrentTime(),
+            'avatarUrl': sellerAvatar,
+          });
+          _messages.add({
+            'id': 'msg_neg_init_${_generateId()}',
+            'isMe': !(UserSession.isProvider || _isTalkingToBuyer),
+            'senderRole': 'buyer',
             'message':
                 '¡Hola $providerName! Me interesa negociar $_productName ($_productCurrentQuantity ${_productUnit.toLowerCase()} a \$${_productCurrentPrice.toStringAsFixed(2)} c/u). ¿Podemos coordinar el pedido?',
             'time': _formatCurrentTime(),
             'avatarUrl': sellerAvatar,
           });
+          _isNegotiationCancelled = false;
+          _isChatLocked = false;
+          _cancellationReason = null;
+          _isNegotiationFinalized = false;
+          _hasRestoredOrReopenedHistory = true;
+          _isSyncingToChatService = true;
+          try {
+            ChatService.instance.reopenByNewNegotiation(
+              chatId: _chatId,
+              counterpartName: providerName,
+              product: _buildCurrentProductMap(),
+              messages: _messages,
+              deferNotify: true,
+            );
+          } finally {
+            _isSyncingToChatService = false;
+          }
+        } else {
+          _messages
+            ..clear()
+            ..add({
+              'id': 'msg_neg_init',
+              'isMe': true,
+              'message':
+                  '¡Hola $providerName! Me interesa negociar $_productName ($_productCurrentQuantity ${_productUnit.toLowerCase()} a \$${_productCurrentPrice.toStringAsFixed(2)} c/u). ¿Podemos coordinar el pedido?',
+              'time': _formatCurrentTime(),
+              'avatarUrl': sellerAvatar,
+            });
+        }
       }
     } else {
       _productId = 'papas_andinas';
       _productName = 'Saco de Papas (50kg)';
       _productCategory = 'Tubérculos';
       _productSku = 'TUB-PAP-50';
+      _productQuality = 'Primera Calidad';
       _productTags = const ['Tubérculos'];
       _productImage = _defaultProductImage;
       _productUnit = 'saco';
@@ -424,6 +625,44 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
       _productOriginalPrice = 2.00;
       _productCurrentQuantity = 20;
     }
+
+    if (widget.provider?['isNewNegotiation'] != true) {
+      final existing = NegotiationClosureService.instance.findLatestForChat(
+        chatId: _chatId ?? providerName,
+        counterpartName: providerName,
+        productName: _productName,
+      );
+      if (existing != null) {
+        _finalizedRecord = existing;
+        _isNegotiationFinalized = true;
+        _isChatLocked = true;
+        _isProductCardVisible = false;
+        _messages.add({
+          'id': 'msg_finalized_${existing.negotiationNumber}',
+          'isMe': false,
+          'type': 'system_finalized',
+          'negotiationNumber': existing.negotiationNumber,
+          'time': 'Cerrada',
+          'avatarUrl': sellerAvatar,
+        });
+      } else if (existingConv != null) {
+        if (rawProduct is! Map<String, dynamic> &&
+            existingConv.activeProduct != null) {
+          _applyProductMapToState(existingConv.activeProduct!);
+        }
+        if (widget.initialMessages == null &&
+            existingConv.messages.isNotEmpty) {
+          _messages
+            ..clear()
+            ..addAll(existingConv.messages
+                .map((m) => Map<String, dynamic>.from(m)));
+        }
+        _isNegotiationCancelled = existingConv.isCancelled;
+        _isChatLocked = existingConv.isCancelled;
+        _cancellationReason = existingConv.cancellationReason;
+        _hasRestoredOrReopenedHistory = true;
+      }
+    }
   }
 
   @override
@@ -431,7 +670,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     _msgController.removeListener(_onTextChanged);
     _typingUsersNotifier.removeListener(_onTypingUsersChanged);
     ChatService.instance.blockedChatKeysNotifier.removeListener(_onBlockedChatsChanged);
+    ChatService.instance.conversationUpdatesNotifier
+        .removeListener(_onConversationStateUpdated);
     _hideTimer?.cancel();
+    _successOverlayTimer?.cancel();
     _typingTimeoutTimer?.cancel();
     _localTypingDebounceTimer?.cancel();
     _simulatedReplyDelayTimer?.cancel();
@@ -463,15 +705,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
 
   void _onTypingUsersChanged() {
     if (_typingUsersNotifier.value.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_isUserNearBottom() && _itemScrollController.isAttached) {
-          _itemScrollController.scrollTo(
-            index: _messages.length + 1,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
-      });
+      _safeScrollToIndex(
+        _messages.length + 1,
+        onlyIfNearBottom: true,
+      );
     }
   }
 
@@ -548,15 +785,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
           });
           SoundService.playChatMessage();
 
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (_isUserNearBottom() && _itemScrollController.isAttached) {
-              _itemScrollController.scrollTo(
-                index: _messages.length,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-              );
-            }
-          });
+          _safeScrollToIndex(_messages.length, onlyIfNearBottom: true);
         }
       });
     });
@@ -584,8 +813,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     setState(() {
       var details = _messages[index]['proposalDetails'];
       details['status'] = 'accepted';
-      _productCurrentPrice = details['proposedPrice'];
-      _productCurrentQuantity = details['quantity'];
+      if (details['productName'] != null &&
+          details['productName'].toString().trim().isNotEmpty) {
+        _productName = details['productName'].toString();
+      }
+      if (details['productId'] != null &&
+          details['productId'].toString().trim().isNotEmpty) {
+        _productId = details['productId'].toString();
+      }
+      if (details['unit'] != null &&
+          details['unit'].toString().trim().isNotEmpty) {
+        _productUnit = normalizeProductUnit(details['unit'], fallback: _productUnit);
+      }
+      if (details['productImage'] != null &&
+          details['productImage'].toString().trim().isNotEmpty) {
+        _productImage = details['productImage'].toString().trim();
+      }
+      _productCurrentPrice =
+          (details['proposedPrice'] as num?)?.toDouble() ?? _productCurrentPrice;
+      _productCurrentQuantity =
+          (details['quantity'] as num?)?.toInt() ?? _productCurrentQuantity;
 
       if (_appliedCoupon != null) {
         final recheck = CouponsService.instance.evaluateCouponForNegotiation(
@@ -607,11 +854,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
       _messages.add({
         'id': _generateId(),
         'isMe': true,
+        'senderRole': _currentSenderRoleTag,
         'message': msgText,
         'time': _formatCurrentTime(),
         'avatarUrl': sellerAvatar,
       });
       _rebuildMaps();
+      _syncConversationSnapshotIfTracked();
       _scrollToBottom();
       _showProductCard();
     });
@@ -638,11 +887,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
       _messages.add({
         'id': _generateId(),
         'isMe': true,
+        'senderRole': _currentSenderRoleTag,
         'message': msgText,
         'time': _formatCurrentTime(),
         'avatarUrl': sellerAvatar,
       });
       _rebuildMaps();
+      _syncConversationSnapshotIfTracked();
       _scrollToBottom();
       _showProductCard();
     });
@@ -660,6 +911,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
           _messages.add({
             'id': _generateId(),
             'isMe': true,
+            'senderRole': _currentSenderRoleTag,
             'message': '',
             'imagePath': image.path,
             'isLive': verification.isLive,
@@ -670,6 +922,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
             'avatarUrl': sellerAvatar,
           });
           _rebuildMaps();
+          _syncConversationSnapshotIfTracked();
           _replyingMessage = null;
         });
         SoundService.playChatMessage();
@@ -690,12 +943,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
         _messages.add({
           'id': _generateId(),
           'isMe': true,
+          'senderRole': _currentSenderRoleTag,
           'message': text,
           'repliedTo': _replyingMessage,
           'time': _formatCurrentTime(),
           'avatarUrl': sellerAvatar,
         });
         _rebuildMaps();
+        _syncConversationSnapshotIfTracked();
         _replyingMessage = null;
       });
       _msgController.clear();
@@ -1277,16 +1532,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     return '$hour:${minute.toString().padLeft(2, '0')} $period';
   }
 
-  void _scrollToBottom() {
-    if (_itemScrollController.isAttached) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _safeScrollToIndex(int targetIndex, {bool onlyIfNearBottom = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_itemScrollController.isAttached) return;
+      if (onlyIfNearBottom && !_isUserNearBottom()) return;
+      final maxIdx = _messages.length + (_typingUsersNotifier.value.isNotEmpty ? 1 : 0);
+      final clampedIndex = targetIndex.clamp(0, maxIdx);
+      try {
         _itemScrollController.scrollTo(
-          index: _messages.length,
+          index: clampedIndex,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
-      });
-    }
+      } catch (_) {
+        // Ignora transición si el ScrollController fue desmontado en el frame actual.
+      }
+    });
+  }
+
+  void _scrollToBottom() {
+    _safeScrollToIndex(_messages.length);
   }
 
   void _showCounterOfferModal({int? replaceProposalIndex}) {
@@ -1615,11 +1880,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
       _messages.add({
         'id': _generateId(),
         'isMe': true,
+        'senderRole': _currentSenderRoleTag,
         'type': 'proposal',
         'proposalDetails': {
           'proposedPrice': proposedPrice,
           'originalPrice': _productOriginalPrice,
           'quantity': quantity,
+          'unit': _productUnit,
           'total': total,
           'discount': discount,
           'message': message,
@@ -1629,6 +1896,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
         'avatarUrl': sellerAvatar,
       });
       _rebuildMaps();
+      _syncConversationSnapshotIfTracked();
       _scrollToBottom();
       _showProductCard();
     });
@@ -1640,6 +1908,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
       _messages.add({
         'id': _generateId(),
         'isMe': true,
+        'senderRole': _currentSenderRoleTag,
         'type': 'live_request',
         'time': _formatCurrentTime(),
         'avatarUrl': sellerAvatar,
@@ -1647,6 +1916,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
         'spectators': '1,240',
       });
       _rebuildMaps();
+      _syncConversationSnapshotIfTracked();
       _scrollToBottom();
     });
     _triggerSimulatedResponse('Solicitar Producto EnVivo');
@@ -1837,7 +2107,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                   AnimatedSize(
                     duration: const Duration(milliseconds: 300),
                     curve: Curves.easeInOut,
-                    child: _isProductCardVisible 
+                    child: (!_isNegotiationFinalized && _isProductCardVisible)
                       ? _buildStickyProductCard(theme, isDark, borderColor) 
                       : const SizedBox.shrink(),
                   ),
@@ -1847,7 +2117,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                   _buildInputArea(theme, isDark, borderColor),
                 ],
               ),
-              if (!_isProductCardVisible)
+              if (!_isProductCardVisible && !_isNegotiationFinalized)
                 Positioned(
                   top: 80,
                   right: 16,
@@ -1885,6 +2155,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                     ),
                   ),
                 ),
+              if (_showSuccessOverlay)
+                _buildSuccessLottieOverlay(theme, isDark),
             ],
           ),
         ),
@@ -2397,6 +2669,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                           children: [
                             Expanded(
                               child: ElevatedButton(
+                                key: const ValueKey('chat_cancel_negotiation_button'),
                                 onPressed: () => _showCancelNegotiationBottomSheet(context),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.red[50], 
@@ -2411,15 +2684,44 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                             const SizedBox(width: 8),
                             Expanded(
                               child: ElevatedButton(
-                                onPressed: () {},
+                                key: const ValueKey('chat_finalize_negotiation_button'),
+                                onPressed: () {
+                                  if (UserSession.isProvider || _isTalkingToBuyer) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'El comprador es quien finaliza la negociación para emitir el documento PDF.',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  _finalizeNegotiationByBuyer();
+                                },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15), 
-                                  foregroundColor: isDark ? Colors.white : theme.colorScheme.primary, 
+                                  backgroundColor: (UserSession.isProvider || _isTalkingToBuyer)
+                                      ? (isDark ? Colors.white10 : Colors.grey.shade200)
+                                      : theme.colorScheme.primary.withValues(alpha: 0.15),
+                                  foregroundColor: (UserSession.isProvider || _isTalkingToBuyer)
+                                      ? (isDark ? Colors.grey[400] : Colors.grey[600])
+                                      : (isDark ? Colors.white : theme.colorScheme.primary),
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                   padding: const EdgeInsets.symmetric(vertical: 10),
                                 ),
-                                child: const Text('Finalizar', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.bold, fontSize: 13)),
+                                child: Text(
+                                  (UserSession.isProvider || _isTalkingToBuyer)
+                                      ? 'Esperando cierre'
+                                      : 'Finalizar',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Plus Jakarta Sans',
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -2918,6 +3220,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                       final bool isButtonEnabled = !isCommentRequired || (currentLength >= 28 && currentLength <= 500);
                       
                       return ElevatedButton(
+                        key: const ValueKey('chat_confirm_cancellation_button'),
                         onPressed: isButtonEnabled ? () {
                           final finalReason = selectedReason == 'Otro (especificar)' 
                               ? (commentsController.text.isNotEmpty ? commentsController.text : 'Otro motivo')
@@ -2969,10 +3272,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
   }
 
   void _confirmCancellation(String reason, String comments) {
+    _simulatedReplyDelayTimer?.cancel();
+    _simulatedReplyTypingTimer?.cancel();
+    _typingTimeoutTimer?.cancel();
+    _typingUsersNotifier.value = <String>{};
+
+    final cancelledByRole =
+        (UserSession.isProvider || _isTalkingToBuyer) ? 'proveedor' : 'comprador';
+
     setState(() {
       _isChatLocked = true;
+      _isNegotiationCancelled = true;
       _cancellationReason = reason;
-      
+
       // Update proposal status of the last proposal message to 'cancelled' if any
       for (int i = _messages.length - 1; i >= 0; i--) {
         if (_messages[i]['type'] == 'proposal') {
@@ -2980,29 +3292,1012 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
           break;
         }
       }
-      
+
       // Add the system cancellation message to the list
       _messages.add({
-        'id': 'msg_cancelled_system_${DateTime.now().millisecondsSinceEpoch}',
+        'id': 'msg_cancelled_system_${_generateId()}',
         'isMe': false,
         'type': 'system_cancelled',
+        'cancelledByRole': cancelledByRole,
         'message': reason,
         'comments': comments,
         'time': 'Justo ahora',
         'avatarUrl': sellerAvatar,
       });
+      _rebuildMaps();
     });
-    
+
+    _isSyncingToChatService = true;
+    try {
+      ChatService.instance.cancelNegotiation(
+        chatId: _chatId,
+        counterpartName: providerName,
+        reason: reason,
+        comments: comments,
+        cancelledByRole: cancelledByRole,
+        activeProduct: _buildCurrentProductMap(),
+        messages: _messages,
+      );
+    } finally {
+      _isSyncingToChatService = false;
+    }
+
     // Auto-scroll to the bottom to show the system card
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_itemScrollController.isAttached) {
-        _itemScrollController.scrollTo(
-          index: _messages.length,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+    _scrollToBottom();
+  }
+
+  void _showReopenChatWithProductSheet(
+    BuildContext context, {
+    required bool isProviderMode,
+  }) {
+    if (_isChatBlocked || _isNegotiationFinalized) return;
+    SoundService.playButtonClick();
+    HapticFeedback.lightImpact();
+
+    final deprioritizeName =
+        (_cancellationReason ?? '').toLowerCase().contains('disponible')
+            ? _productName
+            : null;
+    final candidates = ChatService.instance.buildSelectableProductsForChat(
+      providerName: providerName,
+      deprioritizeProductName: deprioritizeName,
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return _ReopenChatProductSheet(
+          isProviderMode: isProviderMode,
+          counterpartName: providerName,
+          products: candidates,
+          onBrowseProviderCatalog: !isProviderMode
+              ? () {
+                  Navigator.pop(sheetContext);
+                  _openCounterpartProfile();
+                }
+              : null,
+          onConfirm: ({
+            required Map<String, dynamic> product,
+            required double unitPrice,
+            required int quantity,
+            required String unit,
+            required bool isWholesale,
+            required String note,
+          }) {
+            Navigator.pop(sheetContext);
+            if (isProviderMode) {
+              _reopenChatByProviderProduct(
+                product: product,
+                unitPrice: unitPrice,
+                quantity: quantity,
+                unit: unit,
+                isWholesale: isWholesale,
+                note: note,
+              );
+            } else {
+              _reopenChatByBuyerNewNegotiation(
+                product: product,
+                unitPrice: unitPrice,
+                quantity: quantity,
+                unit: unit,
+                note: note,
+              );
+            }
+          },
         );
+      },
+    );
+  }
+
+  void _reopenChatByBuyerNewNegotiation({
+    required Map<String, dynamic> product,
+    required double unitPrice,
+    required int quantity,
+    required String unit,
+    String note = '',
+  }) {
+    final normalizedProduct = {
+      ...product,
+      'price': unitPrice,
+      'quantity': quantity,
+      'unit': unit,
+    };
+
+    SoundService.playNegotiation();
+    HapticFeedback.mediumImpact();
+    _floatController.repeat(reverse: true);
+    _startHideTimer();
+
+    setState(() {
+      _applyProductMapToState(normalizedProduct);
+      _isChatLocked = false;
+      _isNegotiationCancelled = false;
+      _isNegotiationFinalized = false;
+      _cancellationReason = null;
+      _isProductCardVisible = true;
+      _hasRestoredOrReopenedHistory = true;
+
+      _messages.add({
+        'id': 'msg_reopened_${_generateId()}',
+        'isMe': false,
+        'type': 'system_reopened',
+        'reopenBy': 'buyer',
+        'productName': _productName,
+        'message':
+            'Se inició una nueva negociación con $providerName. El chat vuelve a estar disponible.',
+        'time': _formatCurrentTime(),
+        'avatarUrl': sellerAvatar,
+      });
+
+      final greetingText = note.trim().isNotEmpty
+          ? note.trim()
+          : '¡Hola $providerName! Quisiera iniciar una nueva negociación por $_productName ($_productCurrentQuantity ${_productUnit.toLowerCase()} a \$${_productCurrentPrice.toStringAsFixed(2)} c/u).';
+
+      _messages.add({
+        'id': 'msg_neg_init_${_generateId()}',
+        'isMe': true,
+        'senderRole': 'buyer',
+        'message': greetingText,
+        'time': _formatCurrentTime(),
+        'avatarUrl': sellerAvatar,
+      });
+      _rebuildMaps();
+    });
+
+    _isSyncingToChatService = true;
+    try {
+      ChatService.instance.reopenByNewNegotiation(
+        chatId: _chatId,
+        counterpartName: providerName,
+        product: _buildCurrentProductMap(),
+        messages: _messages,
+      );
+    } finally {
+      _isSyncingToChatService = false;
+    }
+
+    _scrollToBottom();
+  }
+
+  void _reopenChatByProviderProduct({
+    required Map<String, dynamic> product,
+    required double unitPrice,
+    required int quantity,
+    required String unit,
+    required bool isWholesale,
+    String note = '',
+  }) {
+    final normalizedProduct = {
+      ...product,
+      'price': unitPrice,
+      'quantity': quantity,
+      'unit': unit,
+      'saleType': isWholesale ? 'Por Mayor' : 'Al Detalle',
+      'isWholesale': isWholesale,
+    };
+
+    SoundService.playNegotiation();
+    HapticFeedback.mediumImpact();
+    _floatController.repeat(reverse: true);
+    _startHideTimer();
+
+    final originalUnitPrice = parseProductPrice(
+      product['originalPrice'] ?? unitPrice,
+      fallback: unitPrice,
+    );
+    final total = unitPrice * quantity;
+    final discount = (originalUnitPrice > unitPrice && originalUnitPrice > 0)
+        ? ((originalUnitPrice - unitPrice) / originalUnitPrice) * 100
+        : 0.0;
+
+    setState(() {
+      _applyProductMapToState(normalizedProduct);
+      _isChatLocked = false;
+      _isNegotiationCancelled = false;
+      _isNegotiationFinalized = false;
+      _cancellationReason = null;
+      _isProductCardVisible = true;
+      _hasRestoredOrReopenedHistory = true;
+
+      _messages.add({
+        'id': 'msg_reopened_${_generateId()}',
+        'isMe': false,
+        'type': 'system_reopened',
+        'reopenBy': 'provider',
+        'productName': _productName,
+        'message':
+            'El proveedor abrió nuevamente el chat enviando $_productName para negociar.',
+        'time': _formatCurrentTime(),
+        'avatarUrl': sellerAvatar,
+      });
+
+      _messages.add({
+        'id': 'msg_reopen_offer_${_generateId()}',
+        'isMe': UserSession.isProvider || _isTalkingToBuyer,
+        'senderRole': 'provider',
+        'type': 'proposal',
+        'proposalDetails': {
+          'isProviderProductOffer': true,
+          'productId': _productId,
+          'productName': _productName,
+          'productImage': _productImage,
+          'productQuality': _productQuality,
+          'unit': _productUnit,
+          'proposedPrice': unitPrice,
+          'originalPrice': originalUnitPrice,
+          'quantity': quantity,
+          'total': total,
+          'discount': discount,
+          'message': note.trim().isNotEmpty
+              ? note.trim()
+              : 'Te envío este producto disponible para que iniciemos una nueva negociación.',
+          'status': 'pending',
+        },
+        'time': _formatCurrentTime(),
+        'avatarUrl': sellerAvatar,
+      });
+      _rebuildMaps();
+    });
+
+    _isSyncingToChatService = true;
+    try {
+      ChatService.instance.reopenByProviderProduct(
+        chatId: _chatId,
+        counterpartName: providerName,
+        product: _buildCurrentProductMap(),
+        messages: _messages,
+      );
+    } finally {
+      _isSyncingToChatService = false;
+    }
+
+    _scrollToBottom();
+  }
+
+  void _finalizeNegotiationByBuyer() {
+    if (_isNegotiationBlockedOrLocked || _isNegotiationFinalized) return;
+
+    _hideTimer?.cancel();
+    _simulatedReplyDelayTimer?.cancel();
+    _simulatedReplyTypingTimer?.cancel();
+    _typingTimeoutTimer?.cancel();
+    _typingUsersNotifier.value = <String>{};
+
+    final items = <NegotiationItemData>[
+      NegotiationItemData(
+        productId: _productId,
+        name: _productName,
+        category: _productCategory,
+        sku: _productSku,
+        quality: _productQuality,
+        unit: _productUnit,
+        quantity: _productCurrentQuantity,
+        unitPrice: _productCurrentPrice,
+        originalPrice: _productOriginalPrice,
+        imageUrl: _productImage,
+      ),
+    ];
+
+    final record = NegotiationClosureService.instance.finalizeNegotiationByBuyer(
+      chatKey: _chatId ?? providerName,
+      items: items,
+      buyerId: UserSession.currentUserId,
+      buyerName: (UserSession.fullName != null && UserSession.fullName!.trim().isNotEmpty)
+          ? UserSession.fullName!.trim()
+          : 'Juan Pérez',
+      buyerProvince: (UserSession.state != null && UserSession.state!.trim().isNotEmpty)
+          ? UserSession.state!.trim()
+          : 'Santo Domingo, RD',
+      providerId: _counterpartId,
+      providerName: providerName,
+      providerProvince: _counterpartLocation,
+      discountAmount: _appliedDiscountAmount,
+      couponCode: _appliedCoupon?.code,
+      couponDescription: _appliedCoupon?.benefit.displayTitle,
+    );
+
+    SoundService.playNegotiation();
+    HapticFeedback.mediumImpact();
+    _floatController.stop();
+
+    setState(() {
+      _finalizedRecord = record;
+      _isNegotiationFinalized = true;
+      _isChatLocked = true;
+      _isProductCardVisible = false;
+      _showSuccessOverlay = true;
+
+      for (int i = _messages.length - 1; i >= 0; i--) {
+        if (_messages[i]['type'] == 'proposal' &&
+            _messages[i]['proposalDetails'] is Map &&
+            _messages[i]['proposalDetails']['status'] == 'pending') {
+          _messages[i]['proposalDetails']['status'] = 'accepted';
+        }
+      }
+
+      _messages.add({
+        'id': 'msg_finalized_system_${DateTime.now().millisecondsSinceEpoch}',
+        'isMe': false,
+        'type': 'system_finalized',
+        'negotiationNumber': record.negotiationNumber,
+        'time': _formatCurrentTime(),
+        'avatarUrl': sellerAvatar,
+      });
+      _rebuildMaps();
+    });
+
+    _successOverlayTimer?.cancel();
+    _successOverlayTimer = Timer(const Duration(milliseconds: 2200), () {
+      if (mounted && _showSuccessOverlay) {
+        setState(() {
+          _showSuccessOverlay = false;
+        });
       }
     });
+
+    _scrollToBottom();
+  }
+
+  Widget _buildSuccessLottieOverlay(ThemeData theme, bool isDark) {
+    final cardColor = AppTheme.getElevatedCardColor(context);
+    final borderColor = AppTheme.getBorderColor(context);
+    final primaryColor = AppTheme.getPrimaryColor(context);
+    final textColor = AppTheme.getTextColor(context);
+    final secondaryColor = AppTheme.getSecondaryTextColor(context);
+    final number = _finalizedRecord?.negotiationNumber ?? '';
+
+    return Positioned.fill(
+      key: const ValueKey('chat_success_lottie_overlay'),
+      child: GestureDetector(
+        onTap: () {
+          _successOverlayTimer?.cancel();
+          setState(() => _showSuccessOverlay = false);
+        },
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.45),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 320),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: borderColor),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 140,
+                  height: 140,
+                  child: Lottie.asset(
+                    'assets/animations/Succes.json',
+                    repeat: false,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => Icon(
+                      Icons.check_circle_rounded,
+                      size: 80,
+                      color: primaryColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '¡Negociación Finalizada!',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                  ),
+                ),
+                if (number.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      number,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Acuerdo cerrado y comprobante PDF emitido.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    color: secondaryColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFinalizedNegotiationBubble(
+    ThemeData theme,
+    bool isDark, {
+    String? negotiationNumber,
+  }) {
+    return ValueListenableBuilder<List<FinalizedNegotiationRecord>>(
+      valueListenable: NegotiationClosureService.instance.recordsNotifier,
+      builder: (context, records, _) {
+        FinalizedNegotiationRecord? record;
+        if (negotiationNumber != null && negotiationNumber.isNotEmpty) {
+          record = NegotiationClosureService.instance.findByNegotiationNumber(
+            negotiationNumber,
+          );
+        }
+        record ??= _finalizedRecord;
+        if (record == null) return const SizedBox.shrink();
+
+        final activeRecord = record;
+        final isProviderView = UserSession.isProvider || _isTalkingToBuyer;
+        final primaryColor = AppTheme.getPrimaryColor(context);
+        final cardColor = AppTheme.getCardColor(context);
+        final elevatedColor = AppTheme.getElevatedCardColor(context);
+        final textColor = AppTheme.getTextColor(context);
+        final secondaryColor = AppTheme.getSecondaryTextColor(context);
+        final borderColor = AppTheme.getBorderColor(context);
+        final suggestions = activeRecord.suggestedProducts.take(3).toList();
+
+        return Center(
+          child: Container(
+            key: const ValueKey('chat_finalized_system_card'),
+            margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            constraints: const BoxConstraints(maxWidth: 380),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: primaryColor.withValues(alpha: isDark ? 0.45 : 0.3),
+                width: 1.4,
+              ),
+              boxShadow: isDark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Encabezado + Número de negociación
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.verified_rounded,
+                        color: primaryColor,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isProviderView
+                                ? 'Negociación Finalizada'
+                                : '¡Negociación Finalizada!',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          Text(
+                            isProviderView
+                                ? 'El comprador cerró la negociación y se emitió el documento.'
+                                : 'Negocio cerrado con comprobante PDF emitido.',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: primaryColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'N° NEGOCIACIÓN',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: secondaryColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          activeRecord.negotiationNumber,
+                          key: const ValueKey('chat_finalized_negotiation_number'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: primaryColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Datos de la negociación emitida
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: elevatedColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isProviderView
+                            ? 'DOCUMENTO EMITIDO'
+                            : 'RESUMEN DEL ACUERDO EMITIDO',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: secondaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildFinalizedDetailRow(
+                        'Producto',
+                        activeRecord.productName,
+                        textColor,
+                        secondaryColor,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildFinalizedDetailRow(
+                        'Cantidad',
+                        '${activeRecord.quantity} ${activeRecord.unit.toLowerCase()}${activeRecord.quantity == 1 ? '' : 's'}',
+                        textColor,
+                        secondaryColor,
+                      ),
+                      const SizedBox(height: 4),
+                      _buildFinalizedDetailRow(
+                        'Precio acordado',
+                        '\$${activeRecord.unitPrice.toStringAsFixed(2)} / ${activeRecord.unit.toLowerCase()}',
+                        textColor,
+                        secondaryColor,
+                      ),
+                      if (activeRecord.discountAmount > 0) ...[
+                        const SizedBox(height: 4),
+                        _buildFinalizedDetailRow(
+                          'Descuento (${activeRecord.couponCode ?? "Cupón"})',
+                          '-\$${activeRecord.discountAmount.toStringAsFixed(2)}',
+                          primaryColor,
+                          secondaryColor,
+                        ),
+                      ],
+                      const Divider(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Total Final',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                          ),
+                          Text(
+                            '\$${activeRecord.finalTotal.toStringAsFixed(2)}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: primaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Acciones PDF ahí mismo en el chat
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('chat_finalized_view_pdf_btn'),
+                        onPressed: () {
+                          SoundService.playButtonClick();
+                          context.push('/pdf_preview', extra: activeRecord.pdfPayload);
+                        },
+                        icon: const Icon(Icons.picture_as_pdf_rounded, size: 17),
+                        label: const Text('Ver PDF'),
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          backgroundColor: primaryColor,
+                          foregroundColor: isDark ? const Color(0xFF06281E) : Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          textStyle: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('chat_finalized_download_pdf_btn'),
+                        onPressed: () async {
+                          SoundService.playButtonClick();
+                          try {
+                            final bytes = await PdfInvoiceService.generateInvoice(
+                              activeRecord.pdfPayload,
+                            );
+                            await Printing.layoutPdf(
+                              onLayout: (_) async => bytes,
+                              name:
+                                  'negociacion_${activeRecord.negotiationNumber.replaceAll('#', '')}.pdf',
+                            );
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('No se pudo exportar el PDF: $e'),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.download_rounded, size: 17),
+                        label: const Text('Descargar PDF'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          foregroundColor: primaryColor,
+                          side: BorderSide(
+                            color: primaryColor.withValues(alpha: 0.45),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          textStyle: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                if (isProviderView) ...[
+                  // Vista del Proveedor: Realizada vs Completada
+                  Container(
+                    key: const ValueKey('chat_provider_closure_status'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: activeRecord.isCompletedForProvider
+                          ? primaryColor.withValues(alpha: 0.12)
+                          : AppTheme.functionalOffer.withValues(alpha: isDark ? 0.14 : 0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: activeRecord.isCompletedForProvider
+                            ? primaryColor.withValues(alpha: 0.35)
+                            : AppTheme.functionalOffer.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.handshake_rounded,
+                              size: 16,
+                              color: primaryColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Contada como negociación realizada',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              activeRecord.isCompletedForProvider
+                                  ? Icons.check_circle_rounded
+                                  : Icons.hourglass_top_rounded,
+                              size: 15,
+                              color: activeRecord.isCompletedForProvider
+                                  ? primaryColor
+                                  : AppTheme.functionalOffer,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                activeRecord.isCompletedForProvider
+                                    ? 'Negociación completada: el comprador ya publicó su reseña.'
+                                    : 'Contará como negociación completada cuando el comprador te coloque su reseña.',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: secondaryColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  // Vista del Comprador: Aviso a Mis Reseñas + Máximo 3 sugerencias
+                  InkWell(
+                    key: const ValueKey('chat_go_to_reviews_banner'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      SoundService.playButtonClick();
+                      context.push('/my-reviews');
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: elevatedColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.rate_review_outlined,
+                            size: 17,
+                            color: primaryColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Disponible en Mis Reseñas para calificar tu compra.',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: secondaryColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (suggestions.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Sugerencias para ti',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ...List.generate(suggestions.length, (i) {
+                      final suggestion = suggestions[i];
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: i == suggestions.length - 1 ? 0 : 8,
+                        ),
+                        child: _buildSuggestedProductTile(
+                          index: i,
+                          suggestion: suggestion,
+                          elevatedColor: elevatedColor,
+                          borderColor: borderColor,
+                          textColor: textColor,
+                          secondaryColor: secondaryColor,
+                          primaryColor: primaryColor,
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFinalizedDetailRow(
+    String label,
+    String value,
+    Color textColor,
+    Color secondaryColor,
+  ) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              color: secondaryColor,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSuggestedProductTile({
+    required int index,
+    required Map<String, dynamic> suggestion,
+    required Color elevatedColor,
+    required Color borderColor,
+    required Color textColor,
+    required Color secondaryColor,
+    required Color primaryColor,
+  }) {
+    final name = (suggestion['name'] ?? suggestion['title'] ?? 'Producto').toString();
+    final price = (suggestion['price'] ?? '\$0.00').toString();
+    final unit = (suggestion['unit'] ?? '').toString();
+    final supplier = (suggestion['supplier'] ?? 'Proveedor').toString();
+    final imageSrc = (suggestion['image'] ?? suggestion['img'] ?? '').toString();
+
+    return InkWell(
+      key: ValueKey('chat_suggested_product_$index'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        SoundService.playButtonClick();
+        context.push('/product_detail', extra: suggestion);
+      },
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: elevatedColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: _buildProductThumbnail(imageSrc, size: 46),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$supplier • $price ${unit.toLowerCase()}'.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: primaryColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: secondaryColor,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildChatList(ThemeData theme, bool isDark) {
@@ -3015,6 +4310,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
           return ScrollablePositionedList.builder(
             itemScrollController: _itemScrollController,
             itemPositionsListener: _itemPositionsListener,
+            initialScrollIndex: (_isNegotiationFinalized ||
+                    _isNegotiationCancelled ||
+                    _hasRestoredOrReopenedHistory)
+                ? _messages.length
+                : 0,
             padding: const EdgeInsets.all(16),
             itemCount: _messages.length + 1 + (hasTyping ? 1 : 0),
             itemBuilder: (context, index) {
@@ -3066,7 +4366,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                 key: ValueKey(msg['id']),
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Dismissible(
-                  key: ValueKey(index),
+                  key: ValueKey('dismiss_${msg['id']}_$index'),
                   direction: DismissDirection.startToEnd,
                   confirmDismiss: (direction) async {
                     _replyToMessage(msg);
@@ -3081,10 +4381,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                     context,
                     index: index - 1,
                     id: msg['id'],
-                    isMe: msg['isMe'],
+                    isMe: _resolveMessageIsMe(msg),
                     message: msg['message'],
                     type: msg['type'],
                     proposalDetails: msg['proposalDetails'],
+                    negotiationNumber: msg['negotiationNumber'] as String?,
+                    reopenBy: msg['reopenBy'] as String?,
+                    reopenedProductName: msg['productName'] as String?,
+                    cancelledByRole: msg['cancelledByRole'] as String?,
                     imagePath: msg['imagePath'],
                     isLive: msg['isLive'],
                     verificationScore: msg['verificationScore'] as int?,
@@ -3135,6 +4439,83 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     );
   }
 
+  Widget _buildReopenedSystemBubble(
+    BuildContext context, {
+    required String? reopenBy,
+    required String? productName,
+    required String? message,
+    required bool isDark,
+  }) {
+    final primaryColor = AppTheme.getPrimaryColor(context);
+    final cardColor = AppTheme.getElevatedCardColor(context);
+    final textColor = AppTheme.getTextColor(context);
+    final subtextColor = AppTheme.getSecondaryTextColor(context);
+    final isProviderReopen = reopenBy == 'provider';
+
+    return Center(
+      child: Container(
+        key: const ValueKey('chat_reopened_system_card'),
+        margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: primaryColor.withValues(alpha: isDark ? 0.45 : 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: primaryColor.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isProviderReopen
+                    ? Icons.inventory_2_rounded
+                    : Icons.handshake_rounded,
+                color: primaryColor,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isProviderReopen
+                        ? 'Chat Reabierto por el Proveedor'
+                        : 'Nueva Negociación Iniciada',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    message ??
+                        (productName != null && productName.isNotEmpty
+                            ? 'El chat volvió a habilitarse para negociar $productName.'
+                            : 'El chat volvió a estar disponible.'),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: subtextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMessageRow(
     BuildContext context, {
     required int index,
@@ -3143,6 +4524,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     String? message,
     String? type,
     Map<String, dynamic>? proposalDetails,
+    String? negotiationNumber,
+    String? reopenBy,
+    String? reopenedProductName,
+    String? cancelledByRole,
     String? imagePath,
     bool? isLive,
     int? verificationScore,
@@ -3152,6 +4537,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     required ThemeData theme,
     required bool isDark,
   }) {
+    if (type == 'system_finalized') {
+      return _buildFinalizedNegotiationBubble(
+        theme,
+        isDark,
+        negotiationNumber: negotiationNumber,
+      );
+    }
+
+    if (type == 'system_reopened') {
+      return _buildReopenedSystemBubble(
+        context,
+        reopenBy: reopenBy,
+        productName: reopenedProductName,
+        message: message,
+        isDark: isDark,
+      );
+    }
+
     if (type == 'system_cancelled') {
       return Center(
         child: Container(
@@ -3237,7 +4640,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                                 Icon(Icons.edit_note_rounded, color: theme.colorScheme.primary, size: 16),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'NOTA DEL COMPRADOR',
+                                  cancelledByRole == 'proveedor'
+                                      ? 'NOTA DEL PROVEEDOR'
+                                      : 'NOTA DEL COMPRADOR',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 9,
@@ -3293,8 +4698,30 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     }
 
     if (type == 'proposal' && proposalDetails != null) {
-      String status = proposalDetails['status'];
-      bool isPending = status == 'pending';
+      final String status = (proposalDetails['status'] ?? 'pending').toString();
+      final bool isPending = status == 'pending';
+      final bool isProviderProductOffer =
+          proposalDetails['isProviderProductOffer'] == true;
+      final String propProductName =
+          (proposalDetails['productName'] ?? '').toString().trim();
+      final String propProductImage =
+          (proposalDetails['productImage'] ?? '').toString().trim();
+      final String propProductQuality =
+          (proposalDetails['productQuality'] ?? '').toString().trim();
+      final String propUnit =
+          normalizeProductUnit(proposalDetails['unit'], fallback: _productUnit)
+              .toLowerCase();
+      final int propQty = (proposalDetails['quantity'] as num?)?.toInt() ?? 1;
+      final String propUnitQtyLabel = propQty == 1
+          ? '$propQty $propUnit'
+          : (propUnit == 'lb' || propUnit == 'kg' || propUnit.endsWith('s')
+              ? '$propQty $propUnit'
+              : (propUnit == 'unidad'
+                  ? '$propQty unidades'
+                  : '$propQty ${propUnit}s'));
+      final double discountValue =
+          (proposalDetails['discount'] as num?)?.toDouble() ?? 0.0;
+
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
@@ -3313,7 +4740,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
               child: Column(
                 crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
-                  Text(isMe ? 'Tú' : 'Juan Pérez', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 12, fontWeight: FontWeight.w500, color: isDark ? Colors.grey[400] : Colors.grey[600])),
+                  Text(isMe ? 'Tú' : providerName, style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 12, fontWeight: FontWeight.w500, color: isDark ? Colors.grey[400] : Colors.grey[600])),
                   const SizedBox(height: 4),
                   
                   if (proposalDetails['message'] != null && proposalDetails['message'].isNotEmpty)
@@ -3359,11 +4786,33 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                           ),
                           child: Row(
                             children: [
-                              Icon(isPending ? Icons.handshake : (status == 'accepted' ? Icons.check_circle : Icons.cancel), color: Colors.white, size: 20),
+                              Icon(
+                                isProviderProductOffer
+                                    ? Icons.inventory_2_outlined
+                                    : (isPending
+                                        ? Icons.handshake
+                                        : (status == 'accepted'
+                                            ? Icons.check_circle
+                                            : Icons.cancel)),
+                                color: Colors.white,
+                                size: 20,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  isPending ? (isMe ? 'CONTRAOFERTA ENVIADA' : 'CONTRAOFERTA RECIBIDA') : (status == 'accepted' ? 'PROPUESTA ACEPTADA' : (status == 'rejected' ? 'PROPUESTA RECHAZADA' : 'PROPUESTA CANCELADA')),
+                                  isPending
+                                      ? (isProviderProductOffer
+                                          ? (isMe
+                                              ? 'PRODUCTO ENVIADO PARA NEGOCIAR'
+                                              : 'PRODUCTO PARA NEGOCIAR')
+                                          : (isMe
+                                              ? 'CONTRAOFERTA ENVIADA'
+                                              : 'CONTRAOFERTA RECIBIDA'))
+                                      : (status == 'accepted'
+                                          ? 'PROPUESTA ACEPTADA'
+                                          : (status == 'rejected'
+                                              ? 'PROPUESTA RECHAZADA'
+                                              : 'PROPUESTA CANCELADA')),
                                   style: const TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white, letterSpacing: 1.0),
                                 ),
                               ),
@@ -3375,23 +4824,75 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (isProviderProductOffer &&
+                                  propProductName.isNotEmpty) ...[
+                                Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: _buildProductThumbnail(
+                                        propProductImage,
+                                        size: 44,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            propProductName,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                            ),
+                                          ),
+                                          if (propProductQuality.isNotEmpty)
+                                            Text(
+                                              propProductQuality,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: theme.colorScheme.primary,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: 20),
+                              ],
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Precio Propuesto', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.w900, fontSize: 10, color: isDark ? Colors.grey[400] : Colors.grey[600], letterSpacing: 1.0)),
-                                      Row(
-                                        crossAxisAlignment: CrossAxisAlignment.end,
-                                        children: [
-                                          Text('\$${proposalDetails['proposedPrice'].toStringAsFixed(2)}', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.w800, fontSize: 20, color: theme.colorScheme.primary)),
-                                          const SizedBox(width: 4),
-                                          Text('/ saco', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 12, color: isDark ? Colors.grey[400] : Colors.grey[600])),
-                                        ],
-                                      )
-                                    ],
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Precio Propuesto', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.w900, fontSize: 10, color: isDark ? Colors.grey[400] : Colors.grey[600], letterSpacing: 1.0)),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Row(
+                                            crossAxisAlignment: CrossAxisAlignment.end,
+                                            children: [
+                                              Text('\$${proposalDetails['proposedPrice'].toStringAsFixed(2)}', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.w800, fontSize: 20, color: theme.colorScheme.primary)),
+                                              const SizedBox(width: 4),
+                                              Text('/ $propUnit', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 12, color: isDark ? Colors.grey[400] : Colors.grey[600])),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
@@ -3409,7 +4910,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text('Cantidad', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.w900, fontSize: 10, color: isDark ? Colors.grey[400] : Colors.grey[600], letterSpacing: 1.0)),
-                                      Text('${proposalDetails['quantity']} sacos', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : Colors.black87)),
+                                      Text(propUnitQtyLabel, style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : Colors.black87)),
                                     ],
                                   ),
                                   Flexible(
@@ -3433,7 +4934,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                                   )
                                 ],
                               ),
-                              if (proposalDetails['discount'] > 0)
+                              if (discountValue > 0)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 16),
                                   child: Container(
@@ -3450,7 +4951,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
-                                            isMe ? 'Has solicitado un descuento del ${proposalDetails['discount'].toStringAsFixed(0)}% sobre el precio original.' : 'Juan solicita un descuento del ${proposalDetails['discount'].toStringAsFixed(0)}% sobre el precio original.',
+                                            isProviderProductOffer
+                                                ? (isMe
+                                                    ? 'Ofreces un ${discountValue.toStringAsFixed(0)}% de descuento sobre el precio de referencia.'
+                                                    : '$providerName te ofrece un ${discountValue.toStringAsFixed(0)}% de descuento sobre el precio de referencia.')
+                                                : (isMe
+                                                    ? 'Has solicitado un descuento del ${discountValue.toStringAsFixed(0)}% sobre el precio original.'
+                                                    : '$providerName solicita un descuento del ${discountValue.toStringAsFixed(0)}% sobre el precio original.'),
                                             style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 12, color: isDark ? Colors.grey[300] : Colors.grey[700]),
                                           ),
                                         )
@@ -3993,40 +5500,141 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
     }
 
     if (_isChatLocked) {
+      final isFinalized = _isNegotiationFinalized;
+      final isProviderView = UserSession.isProvider || _isTalkingToBuyer;
+      final primaryColor = AppTheme.getPrimaryColor(context);
+      final secondaryTextColor = AppTheme.getSecondaryTextColor(context);
+
       return Container(
+        key: ValueKey(
+          isFinalized ? 'chat_finalized_locked_bar' : 'chat_cancelled_locked_bar',
+        ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1A1C19) : Colors.white,
+          color: AppTheme.getCardColor(context),
           border: Border(top: BorderSide(color: borderColor)),
         ),
         padding: EdgeInsets.only(
           left: 16,
           right: 16,
-          top: 16,
-          bottom: MediaQuery.of(context).padding.bottom > 0 ? MediaQuery.of(context).padding.bottom + 16 : 16,
+          top: 12,
+          bottom: MediaQuery.of(context).padding.bottom > 0
+              ? MediaQuery.of(context).padding.bottom + 12
+              : 14,
         ),
-        child: Container(
-          height: 48,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1f2937) : const Color(0xFFebefea),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.lock, color: isDark ? Colors.grey[400] : const Color(0xFF6f7a73), size: 18),
-              const SizedBox(width: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: isFinalized ? 48 : 40,
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: isFinalized
+                    ? (isDark
+                        ? const Color(0xFF10B981).withValues(alpha: 0.14)
+                        : const Color(0xFFE5F0EB))
+                    : (isDark
+                        ? const Color(0xFF1f2937)
+                        : const Color(0xFFebefea)),
+                borderRadius: BorderRadius.circular(24),
+                border: isFinalized
+                    ? Border.all(color: primaryColor.withValues(alpha: 0.35))
+                    : null,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    isFinalized ? Icons.verified_rounded : Icons.lock,
+                    color: isFinalized
+                        ? primaryColor
+                        : (isDark
+                            ? Colors.grey[400]
+                            : const Color(0xFF6f7a73)),
+                    size: 17,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      isFinalized
+                          ? 'NEGOCIACIÓN CERRADA • ${_finalizedRecord?.negotiationNumber ?? ''}'
+                          : (_cancellationReason != null
+                              ? 'ESTE CHAT ESTÁ CERRADO ($_cancellationReason)'
+                              : 'ESTE CHAT ESTÁ CERRADO'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 11.5,
+                        letterSpacing: 0.6,
+                        color: isFinalized
+                            ? primaryColor
+                            : (isDark
+                                ? Colors.grey[400]
+                                : const Color(0xFF6f7a73)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!isFinalized && _isNegotiationCancelled) ...[
+              const SizedBox(height: 8),
               Text(
-                _cancellationReason != null ? 'ESTE CHAT ESTÁ CERRADO ($_cancellationReason)' : 'ESTE CHAT ESTÁ CERRADO',
+                isProviderView
+                    ? 'Puedes abrir este chat nuevamente enviando un producto para negociar.'
+                    : 'Este chat volverá a estar disponible si inicias una nueva negociación con $providerName o si te envía un producto.',
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 12,
-                  letterSpacing: 1.0,
-                  color: isDark ? Colors.grey[400] : const Color(0xFF6f7a73),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: secondaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                key: ValueKey(
+                  isProviderView
+                      ? 'chat_provider_reopen_with_product_button'
+                      : 'chat_buyer_new_negotiation_button',
+                ),
+                onPressed: () => _showReopenChatWithProductSheet(
+                  context,
+                  isProviderMode: isProviderView,
+                ),
+                icon: Icon(
+                  isProviderView
+                      ? Icons.add_business_outlined
+                      : Icons.handshake_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  isProviderView
+                      ? 'Enviar producto para negociar'
+                      : 'Iniciar nueva negociación',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  backgroundColor: primaryColor,
+                  foregroundColor:
+                      isDark ? const Color(0xFF06281E) : Colors.white,
+                  elevation: isDark ? 0 : 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
-          ),
+          ],
         ),
       );
     }
@@ -4146,6 +5754,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
                   ],
                 ),
                 child: IconButton(
+                  key: const ValueKey('chat_send_message_button'),
                   icon: const Icon(Icons.send, color: Colors.white, size: 20),
                   onPressed: _sendMessage,
                 ),
@@ -4720,6 +6329,632 @@ class _ApplicableCouponsSheetState extends State<_ApplicableCouponsSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ReopenChatProductSheet extends StatefulWidget {
+  final bool isProviderMode;
+  final String counterpartName;
+  final List<Map<String, dynamic>> products;
+  final VoidCallback? onBrowseProviderCatalog;
+  final void Function({
+    required Map<String, dynamic> product,
+    required double unitPrice,
+    required int quantity,
+    required String unit,
+    required bool isWholesale,
+    required String note,
+  }) onConfirm;
+
+  const _ReopenChatProductSheet({
+    required this.isProviderMode,
+    required this.counterpartName,
+    required this.products,
+    this.onBrowseProviderCatalog,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_ReopenChatProductSheet> createState() =>
+      _ReopenChatProductSheetState();
+}
+
+class _ReopenChatProductSheetState extends State<_ReopenChatProductSheet> {
+  late int _selectedIndex;
+  late TextEditingController _priceController;
+  late TextEditingController _noteController;
+  String _searchQuery = '';
+  bool _isWholesale = false;
+  late String _selectedUnit;
+  int _quantity = 5;
+
+  Map<String, dynamic> get _selectedProduct =>
+      widget.products.isNotEmpty
+          ? widget.products[_selectedIndex]
+          : const {
+              'id': 'cat_tomate_saladette',
+              'name': 'Tomate Saladette',
+              'category': 'Hortalizas',
+              'quality': 'Primera Calidad',
+              'price': 28.50,
+              'wholesalePrice': 22.00,
+              'unit': 'LB',
+              'availableUnits': ['LB', 'KG', 'Caja'],
+              'image': '',
+            };
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = 0;
+    _priceController = TextEditingController();
+    _noteController = TextEditingController();
+    _syncFromSelectedProduct();
+  }
+
+  @override
+  void dispose() {
+    _priceController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  void _syncFromSelectedProduct() {
+    final prod = _selectedProduct;
+    _selectedUnit = (prod['unit'] ?? 'KG').toString();
+    final retail = parseProductPrice(prod['price'], fallback: 20.0);
+    final wholesale = parseProductPrice(prod['wholesalePrice'], fallback: retail);
+    final activePrice = _isWholesale ? wholesale : retail;
+    _priceController.text = activePrice.toStringAsFixed(2);
+    _quantity = _isWholesale ? 10 : 5;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = AppTheme.getBackgroundColor(context);
+    final cardColor = AppTheme.getCardColor(context);
+    final surfaceColor = AppTheme.getElevatedCardColor(context);
+    final primaryColor = AppTheme.getPrimaryColor(context);
+    final textColor = AppTheme.getTextColor(context);
+    final secondaryColor = AppTheme.getSecondaryTextColor(context);
+    final borderColor = AppTheme.getBorderColor(context);
+
+    final filtered = <int>[];
+    final q = _searchQuery.trim().toLowerCase();
+    for (int i = 0; i < widget.products.length; i++) {
+      final p = widget.products[i];
+      final name = (p['name'] ?? '').toString().toLowerCase();
+      final cat = (p['category'] ?? '').toString().toLowerCase();
+      if (q.isEmpty || name.contains(q) || cat.contains(q)) {
+        filtered.add(i);
+      }
+    }
+
+    final parsedPrice = parseProductPrice(_priceController.text, fallback: 0.0);
+    final total = parsedPrice * _quantity;
+    final availUnits = (_selectedProduct['availableUnits'] is List)
+        ? (_selectedProduct['availableUnits'] as List)
+            .map((e) => e.toString())
+            .toList()
+        : <String>[_selectedUnit];
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.88,
+        ),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: borderColor)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: borderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  widget.isProviderMode
+                      ? 'Abrir chat enviando producto'
+                      : 'Iniciar nueva negociación',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.isProviderMode
+                      ? 'Selecciona un producto y envía tu propuesta para reabrir el chat con ${widget.counterpartName}.'
+                      : 'Elige un producto de ${widget.counterpartName} para habilitar nuevamente el chat y negociar.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    color: secondaryColor,
+                  ),
+                ),
+                if (widget.onBrowseProviderCatalog != null) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    key: const ValueKey('chat_buyer_browse_provider_products_btn'),
+                    onPressed: widget.onBrowseProviderCatalog,
+                    icon: const Icon(Icons.storefront_outlined, size: 17),
+                    label: Text(
+                      'Ver catálogo de ${widget.counterpartName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 44),
+                      foregroundColor: primaryColor,
+                      side: BorderSide(color: primaryColor.withValues(alpha: 0.4)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 13.5, color: textColor),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar producto disponible...',
+                    prefixIcon: const Icon(Icons.search, size: 19),
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppTheme.getInputColor(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 112,
+                  child: filtered.isEmpty
+                      ? Center(
+                          child: Text(
+                            'Sin productos coincidentes',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
+                          itemBuilder: (_, listIdx) {
+                            final idx = filtered[listIdx];
+                            final prod = widget.products[idx];
+                            final isSelected = idx == _selectedIndex;
+                            final imgSrc =
+                                (prod['image'] ?? prod['img'] ?? '').toString();
+                            final retailP = parseProductPrice(
+                              prod['price'],
+                              fallback: 20.0,
+                            );
+
+                            return GestureDetector(
+                              key: ValueKey('reopen_product_option_$idx'),
+                              onTap: () {
+                                setState(() {
+                                  _selectedIndex = idx;
+                                  _syncFromSelectedProduct();
+                                });
+                              },
+                              child: Container(
+                                width: 175,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? primaryColor.withValues(
+                                          alpha: isDark ? 0.16 : 0.08,
+                                        )
+                                      : cardColor,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? primaryColor
+                                        : borderColor,
+                                    width: isSelected ? 1.6 : 1.0,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: _buildSheetThumb(imgSrc),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            (prod['name'] ?? 'Producto')
+                                                .toString(),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: textColor,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '\$${retailP.toStringAsFixed(2)} / ${(prod['unit'] ?? 'KG').toString().toLowerCase()}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: primaryColor,
+                                            ),
+                                          ),
+                                          Text(
+                                            (prod['category'] ?? '').toString(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 10,
+                                              color: secondaryColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _buildStyledChoiceChip(
+                      label: 'Al Detalle',
+                      selected: !_isWholesale,
+                      isDark: isDark,
+                      onSelected: () {
+                        setState(() {
+                          _isWholesale = false;
+                          _syncFromSelectedProduct();
+                        });
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _buildStyledChoiceChip(
+                      label: 'Por Mayor',
+                      selected: _isWholesale,
+                      isDark: isDark,
+                      onSelected: () {
+                        setState(() {
+                          _isWholesale = true;
+                          _syncFromSelectedProduct();
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: availUnits.map((unit) {
+                      final selected = _selectedUnit == unit;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _buildStyledChoiceChip(
+                          label: unit,
+                          selected: selected,
+                          isDark: isDark,
+                          onSelected: () => setState(() => _selectedUnit = unit),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Precio ($_selectedUnit)',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: secondaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _priceController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                            decoration: InputDecoration(
+                              prefixText: '\$ ',
+                              isDense: true,
+                              filled: true,
+                              fillColor: surfaceColor,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Cantidad',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: secondaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: surfaceColor,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.remove, size: 18),
+                                  onPressed: () {
+                                    if (_quantity > 1) {
+                                      setState(() => _quantity -= 1);
+                                    }
+                                  },
+                                ),
+                                Text(
+                                  '$_quantity',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: textColor,
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.add, size: 18),
+                                  onPressed: () =>
+                                      setState(() => _quantity += 1),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _noteController,
+                  maxLines: 2,
+                  style: GoogleFonts.plusJakartaSans(fontSize: 13, color: textColor),
+                  decoration: InputDecoration(
+                    hintText: widget.isProviderMode
+                        ? 'Mensaje al comprador (ej. Tengo este producto fresco disponible)...'
+                        : 'Mensaje inicial opcional para el proveedor...',
+                    filled: true,
+                    fillColor: surfaceColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Total estimado',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                      Text(
+                        '\$${total.toStringAsFixed(2)}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  key: ValueKey(
+                    widget.isProviderMode
+                        ? 'chat_provider_confirm_reopen_product_button'
+                        : 'chat_buyer_confirm_new_negotiation_button',
+                  ),
+                  onPressed: parsedPrice > 0
+                      ? () {
+                          widget.onConfirm(
+                            product: _selectedProduct,
+                            unitPrice: parsedPrice,
+                            quantity: _quantity,
+                            unit: _selectedUnit,
+                            isWholesale: _isWholesale,
+                            note: _noteController.text.trim(),
+                          );
+                        }
+                      : null,
+                  icon: Icon(
+                    widget.isProviderMode
+                        ? Icons.send_rounded
+                        : Icons.handshake_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    widget.isProviderMode
+                        ? 'Abrir chat y enviar producto'
+                        : 'Iniciar negociación',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 48),
+                    backgroundColor: primaryColor,
+                    foregroundColor:
+                        isDark ? const Color(0xFF06281E) : Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStyledChoiceChip({
+    required String label,
+    required bool selected,
+    required bool isDark,
+    required VoidCallback onSelected,
+  }) {
+    final bgColor = selected
+        ? (isDark
+            ? const Color(0xFF10B981).withValues(alpha: 0.14)
+            : const Color(0xFF016042))
+        : (isDark ? const Color(0xFF1C222B) : const Color(0xFFF1F4F0));
+    final borderColor = selected
+        ? (isDark
+            ? const Color(0xFF10B981).withValues(alpha: 0.30)
+            : const Color(0xFF016042))
+        : (isDark ? const Color(0xFF2E3744) : const Color(0xFFCCDFD9));
+    final textColor = selected
+        ? (isDark ? const Color(0xFF34D399) : Colors.white)
+        : (isDark ? const Color(0xFFD1D5DB) : const Color(0xFF20262B));
+
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+          color: textColor,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: bgColor,
+      selectedColor: bgColor,
+      side: BorderSide(color: borderColor),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onSelected: (_) => onSelected(),
+    );
+  }
+
+  Widget _buildSheetThumb(String src) {
+    final clean = src.trim();
+    if (clean.startsWith('assets/')) {
+      return Image.asset(
+        clean,
+        width: 52,
+        height: 52,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Container(
+          width: 52,
+          height: 52,
+          color: Colors.grey.shade300,
+          child: const Icon(Icons.inventory_2_outlined, size: 22),
+        ),
+      );
+    }
+    if (clean.isNotEmpty) {
+      return Image.network(
+        clean,
+        width: 52,
+        height: 52,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Container(
+          width: 52,
+          height: 52,
+          color: Colors.grey.shade300,
+          child: const Icon(Icons.inventory_2_outlined, size: 22),
+        ),
+      );
+    }
+    return Container(
+      width: 52,
+      height: 52,
+      color: Colors.grey.shade300,
+      child: const Icon(Icons.inventory_2_outlined, size: 22),
     );
   }
 }

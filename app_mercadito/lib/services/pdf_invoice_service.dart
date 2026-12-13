@@ -33,7 +33,7 @@ class PdfInvoiceService {
     final String invoiceNumber = invoiceIdRaw.startsWith('#FAC-')
         ? '0001-${invoiceIdRaw.replaceAll('#FAC-', '')}'
         : (invoiceIdRaw.startsWith('#NEG-')
-            ? '0001-${invoiceIdRaw.replaceAll('#NEG-', '')}'
+            ? invoiceIdRaw.substring(1)
             : (invoiceIdRaw.startsWith('#') ? invoiceIdRaw.substring(1) : invoiceIdRaw));
 
     final String dateStr = negotiation['date'] ?? '06/10/2026';
@@ -109,6 +109,7 @@ class PdfInvoiceService {
 
     final String observations = negotiation['notes'] ??
         negotiation['observations'] ??
+        negotiation['observation'] ??
         'Se aplica un descuento por ser "Cliente frecuente".';
 
     final String subtotalStr = negotiation['subtotal'] ?? negotiation['sub_total'] ?? '\$4000';
@@ -354,11 +355,11 @@ class PdfInvoiceService {
                         ...items.map((item) {
                           return pw.TableRow(
                             children: [
-                              _buildTableCell(item['product'] ?? '', align: pw.TextAlign.left),
-                              _buildTableCell(item['quality'] ?? '1RA', align: pw.TextAlign.center),
-                              _buildTableCell(item['volume'] ?? '1KG', align: pw.TextAlign.center),
-                              _buildTableCell(item['price'] ?? '', align: pw.TextAlign.center),
-                              _buildTableCell(item['total'] ?? '', align: pw.TextAlign.center),
+                              _buildTableCell((item['product'] ?? item['name'] ?? '').toString(), align: pw.TextAlign.left),
+                              _buildTableCell((item['quality'] ?? '1RA').toString(), align: pw.TextAlign.center),
+                              _buildTableCell((item['volume'] ?? '1KG').toString(), align: pw.TextAlign.center),
+                              _buildTableCell((item['price'] ?? '').toString(), align: pw.TextAlign.center),
+                              _buildTableCell((item['total'] ?? '').toString(), align: pw.TextAlign.center),
                             ],
                           );
                         }),

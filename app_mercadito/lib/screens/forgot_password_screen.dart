@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/registration_validator.dart';
 import '../widgets/animated_error_field.dart';
 import '../widgets/bouncing_button.dart';
 
@@ -22,6 +24,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   ForgotPasswordStep _currentStep = ForgotPasswordStep.enterEmail;
+  RegistrationMethod _selectedMethod = RegistrationMethod.email;
 
   // Controllers Step 1: Email
   final _emailController = TextEditingController();
@@ -92,13 +95,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   // --- Actions ---
 
+  void _onMethodChanged(RegistrationMethod? method) {
+    if (method == null || method == _selectedMethod) return;
+    SoundService.playButtonClick();
+    setState(() {
+      _selectedMethod = method;
+      _emailController.clear();
+      _emailError = null;
+      _passwordError = null;
+      _confirmPasswordError = null;
+    });
+  }
+
   Future<void> _handleSendEmail() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      setState(() => _emailError = 'Por favor ingresa tu correo electrónico.');
-      return;
-    } else if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
-      setState(() => _emailError = 'Por favor ingresa un correo electrónico válido.');
+    final err = RegistrationValidator.validateEmail(_emailController.text);
+    if (err != null) {
+      setState(() => _emailError = err);
       return;
     }
 
@@ -113,6 +125,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _currentStep = ForgotPasswordStep.enterCode;
     });
     _startResendTimer();
+  }
+
+  Future<void> _handleResetPasswordByUsername() async {
+    final uErr = RegistrationValidator.validateUsername(_emailController.text);
+    final pErr = RegistrationValidator.validatePassword(_passwordController.text);
+    final cpErr = RegistrationValidator.validateConfirmPassword(
+      _passwordController.text,
+      _confirmPasswordController.text,
+    );
+
+    if (uErr != null || pErr != null || cpErr != null) {
+      setState(() {
+        _emailError = uErr;
+        _passwordError = pErr;
+        _confirmPasswordError = cpErr;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _emailError = null;
+      _passwordError = null;
+      _confirmPasswordError = null;
+    });
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _currentStep = ForgotPasswordStep.success;
+    });
   }
 
   Future<void> _handleVerifyCode() async {
@@ -138,20 +181,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final pass = _passwordController.text;
     final confirm = _confirmPasswordController.text;
 
-    String? pErr;
-    String? cpErr;
-
-    if (pass.isEmpty) {
-      pErr = 'Por favor ingresa una nueva contraseña.';
-    } else if (pass.length < 8) {
-      pErr = 'La contraseña debe tener al menos 8 caracteres.';
-    }
-
-    if (confirm.isEmpty) {
-      cpErr = 'Por favor confirma tu contraseña.';
-    } else if (pass != confirm) {
-      cpErr = 'Las contraseñas no coinciden.';
-    }
+    final pErr = RegistrationValidator.validatePassword(pass);
+    final cpErr = RegistrationValidator.validateConfirmPassword(pass, confirm);
 
     if (pErr != null || cpErr != null) {
       setState(() {
@@ -206,7 +237,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             } else if (_currentStep == ForgotPasswordStep.newPassword) {
               setState(() => _currentStep = ForgotPasswordStep.enterCode);
             } else {
-              context.pop();
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/login');
+              }
             }
           },
         ),
@@ -263,13 +298,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  // --- STEP 1: SOLICITAR CÓDIGO POR CORREO ---
+  // --- STEP 1: SOLICITAR CÓDIGO POR CORREO O CAMBIO DIRECTO POR USUARIO ---
   Widget _buildStepEmail(
     bool isDark,
     Color primaryColor,
     Color textColor,
     Color secondaryTextColor,
   ) {
+    final isUsername = _selectedMethod == RegistrationMethod.username;
+    final ctaForeground = isDark ? AppTheme.darkOnPrimary : Colors.white;
+    final borderColor = AppTheme.getBorderColor(context);
+
     return Column(
       key: const ValueKey('step_email'),
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -302,7 +341,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: 8),
 
         Text(
-          'Ingresa tu correo electrónico registrado y te enviaremos un código de seguridad para restablecerla.',
+          isUsername
+              ? 'Ingresa tu nombre de usuario registrado y cambia tu contraseña directamente aquí.'
+              : 'Ingresa tu correo electrónico registrado y te enviaremos un código de seguridad para restablecerla.',
           style: TextStyle(
             fontSize: 14,
             color: secondaryTextColor,
@@ -310,16 +351,97 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
 
-        // Campo de correo
         Form(
           key: _formKeyEmail,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Correo electrónico',
+                'Método de recuperación',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: AppTheme.getInputColor(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: borderColor),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<RegistrationMethod>(
+                    key: const Key('forgot_method_dropdown'),
+                    value: _selectedMethod,
+                    isExpanded: true,
+                    dropdownColor: AppTheme.getCardColor(context),
+                    borderRadius: BorderRadius.circular(12),
+                    icon: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: primaryColor,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: RegistrationMethod.email,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.mail_outline_rounded,
+                              size: 19,
+                              color: primaryColor,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Correo electrónico',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: RegistrationMethod.username,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.alternate_email_rounded,
+                              size: 19,
+                              color: primaryColor,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Nombre de usuario',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    onChanged: _onMethodChanged,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isUsername ? 'Nombre de usuario' : 'Correo electrónico',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -331,20 +453,72 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 errorText: _emailError,
                 borderRadius: 12,
                 child: TextField(
+                  key: const Key('forgot_credential_input'),
                   controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    hintText: 'tu@correo.com',
-                    prefixIcon: Icon(Icons.mail_outline_rounded),
+                  keyboardType: isUsername
+                      ? TextInputType.text
+                      : TextInputType.emailAddress,
+                  inputFormatters: isUsername
+                      ? [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[a-zA-Z0-9_]'),
+                          ),
+                          LengthLimitingTextInputFormatter(
+                            RegistrationValidator.usernameMaxLength,
+                          ),
+                        ]
+                      : null,
+                  decoration: InputDecoration(
+                    hintText: isUsername ? 'ej. juan_perez' : 'tu@correo.com',
+                    prefixIcon: Icon(
+                      isUsername
+                          ? Icons.alternate_email_rounded
+                          : Icons.mail_outline_rounded,
+                    ),
                   ),
                   onChanged: (_) {
-                    if (_emailError != null) {
-                      setState(() => _emailError = null);
+                    setState(() {
+                      if (_emailError != null) _emailError = null;
+                    });
+                  },
+                  onSubmitted: (_) {
+                    if (!isUsername) {
+                      _handleSendEmail();
                     }
                   },
-                  onSubmitted: (_) => _handleSendEmail(),
                 ),
               ),
+              if (isUsername) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Mín. 4 caracteres • Solo letras, números y _',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_emailController.text.length}/${RegistrationValidator.usernameMaxLength}',
+                      key: const Key('forgot_username_char_counter'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildPasswordFields(
+                  textColor: textColor,
+                  onSubmitted: _handleResetPasswordByUsername,
+                ),
+              ],
             ],
           ),
         ),
@@ -352,32 +526,47 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
         // Botón Responsive & Central
         BouncingButton(
-          onTap: _isLoading ? null : _handleSendEmail,
+          onTap: _isLoading
+              ? null
+              : (isUsername
+                  ? _handleResetPasswordByUsername
+                  : _handleSendEmail),
           child: SizedBox(
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
-              onPressed: _isLoading ? null : _handleSendEmail,
+              key: const Key('forgot_submit_button'),
+              onPressed: _isLoading
+                  ? null
+                  : (isUsername
+                      ? _handleResetPasswordByUsername
+                      : _handleSendEmail),
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                elevation: 2,
+                foregroundColor: ctaForeground,
+                elevation: isDark ? 0 : 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
               child: _isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: Colors.white,
+                        color: ctaForeground,
                       ),
                     )
-                  : const Text(
-                      'Enviar código de verificación',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  : Text(
+                      isUsername
+                          ? 'Restablecer Contraseña'
+                          : 'Enviar código de verificación',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
             ),
           ),
@@ -386,7 +575,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
         // Volver a login
         TextButton(
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/login');
+            }
+          },
           child: Text(
             'Volver a Iniciar Sesión',
             style: TextStyle(
@@ -658,69 +853,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
         Form(
           key: _formKeyPassword,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Nueva Contraseña',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
-              ),
-              const SizedBox(height: 8),
-              AnimatedErrorField(
-                errorText: _passwordError,
-                borderRadius: 12,
-                child: TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    hintText: 'Mínimo 8 caracteres',
-                    prefixIcon: const Icon(Icons.lock_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
-                      onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
-                      },
-                    ),
-                  ),
-                  onChanged: (_) {
-                    if (_passwordError != null) {
-                      setState(() => _passwordError = null);
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              Text(
-                'Confirmar Contraseña',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
-              ),
-              const SizedBox(height: 8),
-              AnimatedErrorField(
-                errorText: _confirmPasswordError,
-                borderRadius: 12,
-                child: TextField(
-                  controller: _confirmPasswordController,
-                  obscureText: _obscureConfirm,
-                  decoration: InputDecoration(
-                    hintText: 'Repite tu nueva contraseña',
-                    prefixIcon: const Icon(Icons.lock_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscureConfirm ? Icons.visibility : Icons.visibility_off),
-                      onPressed: () {
-                        setState(() => _obscureConfirm = !_obscureConfirm);
-                      },
-                    ),
-                  ),
-                  onChanged: (_) {
-                    if (_confirmPasswordError != null) {
-                      setState(() => _confirmPasswordError = null);
-                    }
-                  },
-                  onSubmitted: (_) => _handleResetPassword(),
-                ),
-              ),
-            ],
+          child: _buildPasswordFields(
+            textColor: textColor,
+            onSubmitted: _handleResetPassword,
           ),
         ),
         const SizedBox(height: 24),
@@ -755,6 +890,89 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordFields({
+    required Color textColor,
+    required VoidCallback onSubmitted,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Nueva Contraseña',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: textColor,
+          ),
+        ),
+        const SizedBox(height: 8),
+        AnimatedErrorField(
+          errorText: _passwordError,
+          borderRadius: 12,
+          child: TextField(
+            key: const Key('forgot_new_password_input'),
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            decoration: InputDecoration(
+              hintText: 'Mínimo 8 caracteres',
+              prefixIcon: const Icon(Icons.lock_rounded),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                ),
+                onPressed: () {
+                  setState(() => _obscurePassword = !_obscurePassword);
+                },
+              ),
+            ),
+            onChanged: (_) {
+              if (_passwordError != null) {
+                setState(() => _passwordError = null);
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Confirmar Contraseña',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: textColor,
+          ),
+        ),
+        const SizedBox(height: 8),
+        AnimatedErrorField(
+          errorText: _confirmPasswordError,
+          borderRadius: 12,
+          child: TextField(
+            key: const Key('forgot_confirm_password_input'),
+            controller: _confirmPasswordController,
+            obscureText: _obscureConfirm,
+            decoration: InputDecoration(
+              hintText: 'Repite tu nueva contraseña',
+              prefixIcon: const Icon(Icons.lock_rounded),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureConfirm ? Icons.visibility : Icons.visibility_off,
+                ),
+                onPressed: () {
+                  setState(() => _obscureConfirm = !_obscureConfirm);
+                },
+              ),
+            ),
+            onChanged: (_) {
+              if (_confirmPasswordError != null) {
+                setState(() => _confirmPasswordError = null);
+              }
+            },
+            onSubmitted: (_) => onSubmitted(),
           ),
         ),
       ],

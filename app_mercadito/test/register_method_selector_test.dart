@@ -1,0 +1,199 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:app_mercadito/screens/register_screen.dart';
+import 'package:app_mercadito/screens/register_email_verification_screen.dart';
+import 'package:app_mercadito/screens/welcome_screen.dart';
+import 'package:app_mercadito/services/user_session.dart';
+import 'package:app_mercadito/utils/registration_validator.dart';
+
+Widget _createRouterApp({ThemeMode themeMode = ThemeMode.light}) {
+  final router = GoRouter(
+    initialLocation: '/register',
+    routes: [
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/verify-registration-email',
+        builder: (context, state) => RegisterEmailVerificationScreen(
+          email: state.extra as String?,
+        ),
+      ),
+      GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+    ],
+  );
+  return MaterialApp.router(
+    themeMode: themeMode,
+    theme: ThemeData.light(),
+    darkTheme: ThemeData.dark(),
+    routerConfig: router,
+  );
+}
+
+void main() {
+  setUp(() {
+    UserSession.clear();
+  });
+
+  group('RegistrationValidator Unit Tests', () {
+    test('validateUsername accepts valid DB-safe usernames between 4 and 15 characters', () {
+      expect(RegistrationValidator.validateUsername('juan'), isNull);
+      expect(RegistrationValidator.validateUsername('juan_perez_01'), isNull);
+      expect(RegistrationValidator.validateUsername('Abc123456789012'), isNull); // 15 chars
+    });
+
+    test('validateUsername rejects empty, spaces, >15 chars, and DB-unsafe symbols', () {
+      expect(
+        RegistrationValidator.validateUsername(''),
+        'Por favor ingresa un nombre de usuario.',
+      );
+      expect(
+        RegistrationValidator.validateUsername('juan perez'),
+        'El nombre de usuario no puede contener espacios.',
+      );
+      expect(
+        RegistrationValidator.validateUsername('usuario_demasiado_largo'),
+        'El nombre de usuario no puede superar los 15 caracteres.',
+      );
+      for (final unsafe in [
+        "admin'--",
+        'user;DROP',
+        'juan@mail',
+        'juan.perez',
+        'juan-perez',
+        'user"test',
+        'user*1',
+        'josé_1',
+        'user!',
+      ]) {
+        expect(
+          RegistrationValidator.validateUsername(unsafe),
+          'Solo se permiten letras, números y guion bajo (_), sin símbolos.',
+          reason: 'Expected $unsafe to be rejected',
+        );
+      }
+      expect(
+        RegistrationValidator.validateUsername('ana'),
+        'El nombre de usuario debe tener al menos 4 caracteres.',
+      );
+      expect(
+        RegistrationValidator.validateUsername('ab'),
+        'El nombre de usuario debe tener al menos 4 caracteres.',
+      );
+    });
+  });
+
+  group('RegisterScreen Method Listbox Widget Tests', () {
+    testWidgets('Switches between Correo electrónico and Nombre de usuario via listbox and enforces 15-char DB-safe input',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_createRouterApp());
+      await tester.pumpAndSettle();
+
+      // Default method is email
+      expect(find.text('Método de registro'), findsOneWidget);
+      expect(find.text('Correo Electrónico'), findsOneWidget);
+      expect(find.byKey(const Key('username_char_counter')), findsNothing);
+
+      // Open listbox and select Nombre de usuario
+      final dropdown = find.byKey(const Key('registration_method_dropdown'));
+      expect(dropdown, findsOneWidget);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Nombre de usuario').last);
+      await tester.pumpAndSettle();
+
+      // UI switches to username mode with counter
+      expect(find.text('Nombre de usuario'), findsWidgets);
+      expect(find.text('Correo Electrónico'), findsNothing);
+      expect(find.text('0/15'), findsOneWidget);
+
+      // Entering spaces, symbols, and >15 chars is sanitized and capped at 15
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        "juan perez!@'--;1234567",
+      );
+      await tester.pumpAndSettle();
+
+      final usernameField = tester.widget<TextField>(find.byType(TextField).at(0));
+      expect(usernameField.controller?.text, 'juanperez123456');
+      expect(usernameField.controller?.text.length, 15);
+      expect(find.text('15/15'), findsOneWidget);
+
+      // Too short username (< 4 chars) shows error
+      await tester.enterText(find.byType(TextField).at(0), 'abc');
+      await tester.enterText(find.byType(TextField).at(1), 'password123');
+      await tester.enterText(find.byType(TextField).at(2), 'password123');
+      final submitBtn = find.text('Crear cuenta');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('El nombre de usuario debe tener al menos 4 caracteres.'),
+        findsOneWidget,
+      );
+
+      // Valid username registers without email verification and routes to WelcomeScreen
+      await tester.enterText(find.byType(TextField).at(0), 'agro_juan_01');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(UserSession.username, 'agro_juan_01');
+      expect(UserSession.email, isNull);
+      expect(UserSession.fullName, 'agro_juan_01');
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+    });
+
+    testWidgets('Email registration still routes to RegisterEmailVerificationScreen',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_createRouterApp());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).at(0), 'maria@campo.do');
+      await tester.enterText(find.byType(TextField).at(1), 'password123');
+      await tester.enterText(find.byType(TextField).at(2), 'password123');
+
+      final submitBtn = find.text('Crear cuenta');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(UserSession.email, 'maria@campo.do');
+      expect(UserSession.username, isNull);
+      expect(find.byType(RegisterEmailVerificationScreen), findsOneWidget);
+    });
+
+    testWidgets('Renders cleanly without overflow on compact 320x640 screen in dark mode with username selected',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_createRouterApp(themeMode: ThemeMode.dark));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('registration_method_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nombre de usuario').last);
+      await tester.pumpAndSettle();
+
+      final submitBtn = find.text('Crear cuenta');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Por favor ingresa un nombre de usuario.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

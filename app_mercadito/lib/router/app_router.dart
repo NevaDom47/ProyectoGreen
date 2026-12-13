@@ -28,6 +28,7 @@ import '../screens/reported_users_screen.dart';
 import '../screens/reports_screen.dart';
 import '../screens/change_password_screen.dart';
 import '../screens/legal_policies_screen.dart';
+import '../screens/legal_consent_screen.dart';
 import '../screens/coupons_screen.dart';
 import '../screens/coupons_manager_screen.dart';
 import '../screens/provider_profile_screen.dart';
@@ -107,6 +108,13 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) => buildSmoothTransitionPage(
         state: state,
         child: const LoginScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/legal-consent',
+      pageBuilder: (context, state) => buildSmoothTransitionPage(
+        state: state,
+        child: const LegalConsentScreen(),
       ),
     ),
     GoRoute(

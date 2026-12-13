@@ -224,6 +224,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
       chatId: chat['id']?.toString(),
       counterpartName: chat['name']?.toString(),
     );
+    final isCancelled = chat['isCancelled'] == true ||
+        ChatService.instance.isNegotiationCancelled(
+          chatId: chat['id']?.toString(),
+          counterpartName: chat['name']?.toString(),
+        );
     final photoUrl = (chat['photoUrl'] ?? chat['img'] ?? '').toString();
 
     return Material(
@@ -336,7 +341,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                       : (isDark ? Colors.grey[400] : Colors.grey[500]),
                                 ),
                               ),
-                              if (isBlocked || chat['hasPendingNegotiation'] == true) ...[
+                              if (isBlocked ||
+                                  isCancelled ||
+                                  chat['hasPendingNegotiation'] == true) ...[
                                 const SizedBox(height: 6),
                                 Wrap(
                                   spacing: 6,
@@ -364,6 +371,40 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                             Flexible(
                                               child: Text(
                                                 'Bloqueado',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppTheme.functionalError,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    if (isCancelled && !isBlocked)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.functionalError.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: AppTheme.functionalError.withValues(alpha: 0.35),
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.cancel_outlined,
+                                              size: 12,
+                                              color: AppTheme.functionalError,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                'Negociación cancelada',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(

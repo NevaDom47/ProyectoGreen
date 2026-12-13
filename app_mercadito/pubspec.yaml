@@ -43,6 +43,8 @@ dependencies:
   pdf: ^3.12.0
   printing: ^5.14.3
   image_picker: ^1.2.2
+  image: ^4.8.0
+  path_provider: ^2.1.5
   exif: ^3.3.0
   scrollable_positioned_list: ^0.3.8
   url_launcher: ^6.3.2
@@ -81,11 +83,13 @@ flutter:
     - assets/images/logos/
     - assets/images/pdf/
     - assets/documents/
+    - assets/fonts/
     - assets/sounds/
     - assets/animations/Favorito.json
     - assets/animations/Favorito2.json
     - assets/animations/Racha_fire.json
     - assets/animations/Racha_fire_1.json
+    - assets/animations/Succes.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

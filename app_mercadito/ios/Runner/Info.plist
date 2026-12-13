@@ -59,6 +59,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>El Mercadito necesita acceso a la cámara para fotografiar y grabar videos de tus productos en venta.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>El Mercadito necesita acceso a tu galería para adjuntar fotos y videos de tus cosechas.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>El Mercadito necesita acceso al micrófono al grabar videos demostrativos de tus productos.</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

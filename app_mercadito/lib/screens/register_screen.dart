@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../services/sound_service.dart';
 import '../services/user_session.dart';
+import '../utils/registration_validator.dart';
 import '../widgets/animated_error_field.dart';
 import '../widgets/bouncing_button.dart';
 
@@ -13,69 +15,81 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _emailController = TextEditingController();
+  final _credentialController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
+  RegistrationMethod _selectedMethod = RegistrationMethod.email;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
-  String? _emailError;
+  String? _credentialError;
   String? _passwordError;
   String? _confirmPasswordError;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _credentialController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
   }
 
+  void _onMethodChanged(RegistrationMethod? method) {
+    if (method == null || method == _selectedMethod) return;
+    SoundService.playButtonClick();
+    setState(() {
+      _selectedMethod = method;
+      _credentialController.clear();
+      _credentialError = null;
+    });
+  }
+
   void _handleRegister() {
-    final email = _emailController.text.trim();
+    final rawCredential = _credentialController.text;
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    String? eError;
-    String? pError;
-    String? cpError;
+    final cError = _selectedMethod == RegistrationMethod.email
+        ? RegistrationValidator.validateEmail(rawCredential)
+        : RegistrationValidator.validateUsername(rawCredential);
+    final pError = RegistrationValidator.validatePassword(password);
+    final cpError =
+        RegistrationValidator.validateConfirmPassword(password, confirmPassword);
 
-    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-    if (email.isEmpty) {
-      eError = 'Por favor ingresa tu correo electrónico.';
-    } else if (!emailRegex.hasMatch(email)) {
-      eError = 'Por favor ingresa un correo electrónico válido.';
-    }
-
-    if (password.isEmpty) {
-      pError = 'Por favor ingresa una contraseña.';
-    } else if (password.length < 8) {
-      pError = 'La contraseña debe tener al menos 8 caracteres.';
-    }
-
-    if (confirmPassword.isEmpty) {
-      cpError = 'Por favor confirma tu contraseña.';
-    } else if (password != confirmPassword) {
-      cpError = 'Las contraseñas no coinciden.';
-    }
-
-    if (eError != null || pError != null || cpError != null) {
+    if (cError != null || pError != null || cpError != null) {
       setState(() {
-        _emailError = eError;
+        _credentialError = cError;
         _passwordError = pError;
         _confirmPasswordError = cpError;
       });
       return;
     }
 
-    // Save session email and name
-    UserSession.email = email;
-    UserSession.fullName = email.split('@').first;
-    UserSession.isEmailVerified = false;
+    if (_selectedMethod == RegistrationMethod.email) {
+      final email = rawCredential.trim();
+      UserSession.email = email;
+      UserSession.username = null;
+      UserSession.fullName = email.split('@').first;
+      UserSession.isEmailVerified = false;
 
-    // Navigate to email verification screen
-    context.push('/verify-registration-email', extra: email);
+      // Navigate to email verification screen
+      context.push('/verify-registration-email', extra: email);
+    } else {
+      final username = rawCredential.trim();
+      UserSession.username = username;
+      UserSession.email = null;
+      UserSession.fullName = username;
+      UserSession.isEmailVerified = false;
+
+      if (UserSession.isFirstTimeUser) {
+        context.go('/welcome');
+      } else if (!UserSession.hasRole) {
+        context.go('/select-role');
+      } else {
+        context.go('/home');
+      }
+    }
   }
 
   @override
@@ -177,25 +191,84 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        _buildMethodSelector(
+                          surfaceColor: surfaceColor,
+                          primaryColor: primaryColor,
+                          accentColor: emeraldAccent,
+                          textColor: textColor,
+                          isDark: isDark,
+                        ),
+                        const SizedBox(height: 20),
                         _buildInputField(
-                          label: 'Correo Electrónico',
-                          hint: 'correo@ejemplo.com',
-                          icon: Icons.mail,
-                          controller: _emailController,
+                          label: _selectedMethod == RegistrationMethod.email
+                              ? 'Correo Electrónico'
+                              : 'Nombre de usuario',
+                          hint: _selectedMethod == RegistrationMethod.email
+                              ? 'correo@ejemplo.com'
+                              : 'ej. juan_perez',
+                          icon: _selectedMethod == RegistrationMethod.email
+                              ? Icons.mail
+                              : Icons.alternate_email_rounded,
+                          controller: _credentialController,
                           surfaceColor: surfaceColor,
                           primaryColor: primaryColor,
                           accentColor: emeraldAccent,
                           textColor: textColor,
                           hintColor: hintColor,
                           isDark: isDark,
-                          errorText: _emailError,
+                          errorText: _credentialError,
                           onChanged: (_) {
-                            if (_emailError != null) {
-                              setState(() => _emailError = null);
-                            }
+                            setState(() {
+                              if (_credentialError != null) {
+                                _credentialError = null;
+                              }
+                            });
                           },
-                          keyboardType: TextInputType.emailAddress,
+                          keyboardType:
+                              _selectedMethod == RegistrationMethod.email
+                                  ? TextInputType.emailAddress
+                                  : TextInputType.text,
+                          inputFormatters:
+                              _selectedMethod == RegistrationMethod.username
+                                  ? [
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp(r'[a-zA-Z0-9_]'),
+                                      ),
+                                      LengthLimitingTextInputFormatter(
+                                        RegistrationValidator.usernameMaxLength,
+                                      ),
+                                    ]
+                                  : null,
                         ),
+                        if (_selectedMethod == RegistrationMethod.username) ...[
+                          const SizedBox(height: 8),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Mín. 4 caracteres • Solo letras, números y _ (sin espacios)',
+                                    style: TextStyle(
+                                      color: subtextColor,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${_credentialController.text.length}/${RegistrationValidator.usernameMaxLength}',
+                                  key: const Key('username_char_counter'),
+                                  style: TextStyle(
+                                    color: isDark ? emeraldAccent : primaryColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 24),
                         _buildInputField(
                           label: 'Contraseña',
@@ -406,6 +479,151 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildMethodSelector({
+    required Color surfaceColor,
+    required Color primaryColor,
+    required Color accentColor,
+    required Color textColor,
+    required bool isDark,
+  }) {
+    final borderColor = isDark
+        ? const Color(0xFF262D38)
+        : primaryColor.withValues(alpha: 0.2);
+
+    const options = [
+      (
+        method: RegistrationMethod.email,
+        label: 'Correo electrónico',
+        icon: Icons.mail_outline_rounded,
+      ),
+      (
+        method: RegistrationMethod.username,
+        label: 'Nombre de usuario',
+        icon: Icons.alternate_email_rounded,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'Método de registro',
+            style: TextStyle(
+              color: isDark ? const Color(0xFFF3F4F6) : primaryColor,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Container(
+          height: 58,
+          decoration: BoxDecoration(
+            color: surfaceColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: 1.0),
+            boxShadow: [
+              if (!isDark)
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.switch_account_outlined,
+                  color: isDark
+                      ? const Color(0xFF6B7280)
+                      : primaryColor.withValues(alpha: 0.6),
+                  size: 24,
+                ),
+              ),
+              Expanded(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<RegistrationMethod>(
+                    key: const Key('registration_method_dropdown'),
+                    value: _selectedMethod,
+                    isExpanded: true,
+                    dropdownColor: surfaceColor,
+                    borderRadius: BorderRadius.circular(12),
+                    icon: Padding(
+                      padding: const EdgeInsets.only(right: 14),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: isDark ? accentColor : primaryColor,
+                      ),
+                    ),
+                    selectedItemBuilder: (context) {
+                      return options.map((opt) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            opt.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        );
+                      }).toList();
+                    },
+                    items: options.map((opt) {
+                      final isSelected = _selectedMethod == opt.method;
+                      return DropdownMenuItem<RegistrationMethod>(
+                        value: opt.method,
+                        child: Row(
+                          children: [
+                            Icon(
+                              opt.icon,
+                              size: 20,
+                              color: isSelected
+                                  ? (isDark ? accentColor : primaryColor)
+                                  : (isDark
+                                      ? const Color(0xFF9CA3AF)
+                                      : Colors.grey.shade600),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                opt.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? (isDark ? accentColor : primaryColor)
+                                      : textColor,
+                                  fontSize: 15,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: _onMethodChanged,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

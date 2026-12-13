@@ -70,6 +70,7 @@ class UserSession {
 
   // Buyer Onboarding Details
   static String? fullName;
+  static String? username;
   static String? email;
   static String? phone;
   static String? country;
@@ -85,6 +86,20 @@ class UserSession {
   // Fecha de nacimiento y verificación de edad
   static DateTime? birthDate;
   static bool hasAdultConsent = false;
+
+  // Aceptación obligatoria de Términos y Condiciones + Política de Privacidad
+  static bool hasAcceptedLegalPolicies = false;
+  static DateTime? legalPoliciesAcceptedAt;
+
+  static void acceptLegalPolicies() {
+    hasAcceptedLegalPolicies = true;
+    legalPoliciesAcceptedAt = DateTime.now();
+  }
+
+  static void rejectLegalPolicies() {
+    hasAcceptedLegalPolicies = false;
+    legalPoliciesAcceptedAt = null;
+  }
 
   static int get userAge {
     if (birthDate == null) return 0;
@@ -275,6 +290,7 @@ class UserSession {
   static void clear() {
     selectedRole = null;
     fullName = null;
+    username = null;
     email = null;
     phone = null;
     country = null;
@@ -286,6 +302,8 @@ class UserSession {
     _isFirstTimeUserOverride = null;
     birthDate = null;
     hasAdultConsent = false;
+    hasAcceptedLegalPolicies = false;
+    legalPoliciesAcceptedAt = null;
 
     isProviderOnboarded = false;
     specialty = null;

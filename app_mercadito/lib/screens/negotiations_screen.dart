@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import '../data/global_state.dart';
+import '../services/negotiation_closure_service.dart';
 import '../services/sound_service.dart';
 import '../services/tutorial_service.dart';
 import '../theme/app_theme.dart';
@@ -41,6 +42,7 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
   @override
   void initState() {
     super.initState();
+    NegotiationClosureService.instance.recordsNotifier.addListener(_onRecordsUpdated);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tutorialTimer?.cancel();
       _tutorialTimer = Timer(const Duration(milliseconds: 600), () {
@@ -50,8 +52,13 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
     });
   }
 
+  void _onRecordsUpdated() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    NegotiationClosureService.instance.recordsNotifier.removeListener(_onRecordsUpdated);
     _tutorialTimer?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -97,13 +104,33 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
     }).toList();
   }
 
+  List<Map<String, dynamic>> get _liveClosedNegotiations {
+    return NegotiationClosureService.instance.recordsNotifier.value.map((rec) {
+      return {
+        ...rec.pdfPayload,
+        'invoice_id': rec.negotiationNumber,
+        'product': rec.productName,
+        'buyer': rec.buyerName,
+        'provider': rec.providerName,
+        'role': 'Comprador',
+        'date': rec.pdfPayload['date'] ?? 'Justo ahora',
+        'price': '\$${rec.unitPrice.toStringAsFixed(2)} / ${rec.unit.toLowerCase()}',
+        'quantity': '${rec.quantity} ${rec.unit.toLowerCase()}',
+        'image': rec.imageUrl,
+        'isRealizedOnly': !rec.hasBuyerReview,
+        'hasBuyerReview': rec.hasBuyerReview,
+      };
+    }).toList();
+  }
+
   List<Map<String, dynamic>> get _filteredCompleted {
-    return mockCompletedNegotiations.where((item) {
+    final allClosed = [..._liveClosedNegotiations, ...mockCompletedNegotiations];
+    return allClosed.where((item) {
       final matchesSearch =
-          (item['product'] as String).toLowerCase().contains(_searchQuery) ||
-          (item['buyer'] as String).toLowerCase().contains(_searchQuery);
+          (item['product'] ?? '').toString().toLowerCase().contains(_searchQuery) ||
+          (item['buyer'] ?? '').toString().toLowerCase().contains(_searchQuery);
       final matchesRole = _roleFilter == 'Todos' || item['role'] == _roleFilter;
-      final matchesDate = _matchesDate(item['date'] as String);
+      final matchesDate = _matchesDate((item['date'] ?? '').toString());
       return matchesSearch && matchesRole && matchesDate;
     }).toList();
   }
@@ -859,7 +886,7 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
           _buildTabItem(
             1,
             'Completadas',
-            mockCompletedNegotiations.length,
+            _liveClosedNegotiations.length + mockCompletedNegotiations.length,
             activeBg,
             onSurfaceColor,
             inactiveText,
@@ -1366,18 +1393,31 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
               // Image
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  item['image'],
-                  width: 52,
-                  height: 52,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: 52,
-                    height: 52,
-                    color: isDark ? AppTheme.slate700 : AppTheme.slate200,
-                    child: const Icon(Icons.broken_image, size: 20),
-                  ),
-                ),
+                child: (item['image'] ?? '').toString().startsWith('assets/')
+                    ? Image.asset(
+                        item['image'].toString(),
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 52,
+                          height: 52,
+                          color: isDark ? AppTheme.slate700 : AppTheme.slate200,
+                          child: const Icon(Icons.broken_image, size: 20),
+                        ),
+                      )
+                    : Image.network(
+                        (item['image'] ?? '').toString(),
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 52,
+                          height: 52,
+                          color: isDark ? AppTheme.slate700 : AppTheme.slate200,
+                          child: const Icon(Icons.broken_image, size: 20),
+                        ),
+                      ),
               ),
               const SizedBox(width: 12),
 
@@ -1410,38 +1450,45 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
               ),
 
               // Status Badge
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF0D3224)
-                      : const Color(0xFFE8F5E9),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.check_circle_rounded,
-                      size: 13,
-                      color: isDark
-                          ? const Color(0xFF67C83B)
-                          : AppTheme.primary,
+              Builder(
+                builder: (_) {
+                  final bool isRealizedOnly = item['isRealizedOnly'] == true;
+                  final badgeBg = isRealizedOnly
+                      ? (isDark ? const Color(0xFF2B2210) : const Color(0xFFFEF3C7))
+                      : (isDark ? const Color(0xFF0D3224) : const Color(0xFFE8F5E9));
+                  final badgeColor = isRealizedOnly
+                      ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
+                      : (isDark ? const Color(0xFF67C83B) : AppTheme.primary);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'CERRADA',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: isDark
-                            ? const Color(0xFF67C83B)
-                            : AppTheme.primary,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isRealizedOnly
+                              ? Icons.handshake_rounded
+                              : Icons.check_circle_rounded,
+                          size: 13,
+                          color: badgeColor,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isRealizedOnly ? 'REALIZADA' : 'COMPLETADA',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: badgeColor,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ],
           ),
@@ -1579,18 +1626,31 @@ class _NegotiationsScreenState extends State<NegotiationsScreen> {
               // Image
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  item['image'],
-                  width: 52,
-                  height: 52,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: 52,
-                    height: 52,
-                    color: isDark ? AppTheme.slate700 : AppTheme.slate200,
-                    child: const Icon(Icons.broken_image, size: 20),
-                  ),
-                ),
+                child: (item['image'] ?? '').toString().startsWith('assets/')
+                    ? Image.asset(
+                        item['image'].toString(),
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 52,
+                          height: 52,
+                          color: isDark ? AppTheme.slate700 : AppTheme.slate200,
+                          child: const Icon(Icons.broken_image, size: 20),
+                        ),
+                      )
+                    : Image.network(
+                        (item['image'] ?? '').toString(),
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 52,
+                          height: 52,
+                          color: isDark ? AppTheme.slate700 : AppTheme.slate200,
+                          child: const Icon(Icons.broken_image, size: 20),
+                        ),
+                      ),
               ),
               const SizedBox(width: 12),
 

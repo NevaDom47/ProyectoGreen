@@ -585,6 +585,18 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.push('/chat-detail', extra: {
+                        'id': buyerId,
+                        'counterpartId': buyerId,
+                        'name': buyerName,
+                        'img': buyerAvatar,
+                        'counterpartRole': 'comprador',
+                        'location': location,
+                      });
+                      return;
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         behavior: SnackBarBehavior.floating,
@@ -628,6 +640,19 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
                           ),
                         ),
                       );
+                      return;
+                    }
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.push('/chat-detail', extra: {
+                        'id': buyerId,
+                        'counterpartId': buyerId,
+                        'name': buyerName,
+                        'img': buyerAvatar,
+                        'counterpartRole': 'comprador',
+                        'location': location,
+                        'openSendProductSheet': true,
+                      });
                       return;
                     }
                     ScaffoldMessenger.of(context).showSnackBar(

@@ -10,7 +10,8 @@ class TwoFactorAuthScreen extends StatefulWidget {
 }
 
 class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
-  String _selectedMethod = 'sms'; // Default to SMS as per screenshot
+  // Correo electrónico es el único método activo por el momento.
+  String _selectedMethod = 'email';
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +83,7 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
                         title: 'Mensaje de texto (SMS)',
                         subtitle: 'Recibe un código en tu teléfono registrado',
                         icon: Icons.smartphone,
+                        isEnabled: false,
                         isDark: isDark,
                         surfaceColor: surfaceColor,
                         onSurfaceColor: onSurfaceColor,
@@ -93,6 +95,7 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
                         title: 'Correo electrónico',
                         subtitle: 'Recibe un código en tu email m***a@harvest.com',
                         icon: Icons.mail_outline,
+                        isEnabled: true,
                         isDark: isDark,
                         surfaceColor: surfaceColor,
                         onSurfaceColor: onSurfaceColor,
@@ -104,6 +107,7 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
                         title: 'App de autenticación',
                         subtitle: 'Usa Google Authenticator o Authy',
                         icon: Icons.security,
+                        isEnabled: false,
                         isDark: isDark,
                         surfaceColor: surfaceColor,
                         onSurfaceColor: onSurfaceColor,
@@ -129,105 +133,147 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
     required String title,
     required String subtitle,
     required IconData icon,
+    required bool isEnabled,
     required bool isDark,
     required Color surfaceColor,
     required Color onSurfaceColor,
     required Color outlineColor,
   }) {
-    final isSelected = _selectedMethod == id;
-    final primaryGreen = const Color(0xFF00462f);
+    final isSelected = isEnabled && _selectedMethod == id;
+    const primaryGreen = Color(0xFF00462f);
+    final disabledColor = isDark
+        ? Colors.white.withValues(alpha: 0.35)
+        : Colors.grey.shade500;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => setState(() => _selectedMethod = id),
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isSelected ? primaryGreen : outlineColor,
-                width: isSelected ? 2 : 1,
+      child: Opacity(
+        opacity: isEnabled ? 1.0 : 0.52,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isEnabled ? () => setState(() => _selectedMethod = id) : null,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: surfaceColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected ? primaryGreen : outlineColor,
+                  width: isSelected ? 2 : 1,
+                ),
+                boxShadow: [
+                  if (isSelected)
+                    BoxShadow(
+                      color: primaryGreen.withValues(alpha: 0.05),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    )
+                  else
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    )
+                ],
               ),
-              boxShadow: [
-                if (isSelected)
-                  BoxShadow(
-                    color: primaryGreen.withValues(alpha: 0.05),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  )
-                else
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0f231d) : const Color(0xFFf0f4ef),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: primaryGreen,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: onSurfaceColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          color: isDark ? const Color(0xFF67C83B).withValues(alpha: 0.7) : Colors.grey[600],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isSelected ? primaryGreen : Colors.grey.withValues(alpha: 0.3),
-                      width: 2,
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF0f231d) : const Color(0xFFf0f4ef),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: isEnabled ? primaryGreen : disabledColor,
+                      size: 24,
                     ),
                   ),
-                  padding: const EdgeInsets.all(3),
-                  child: isSelected
-                      ? Container(
-                          decoration: BoxDecoration(
-                            color: primaryGreen,
-                            shape: BoxShape.circle,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              title,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: isEnabled ? onSurfaceColor : disabledColor,
+                              ),
+                            ),
+                            if (!isEnabled)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.grey.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'Próximamente',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: disabledColor,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            color: isEnabled
+                                ? (isDark
+                                    ? const Color(0xFF67C83B).withValues(alpha: 0.7)
+                                    : Colors.grey[600])
+                                : disabledColor,
                           ),
-                        )
-                      : null,
-                ),
-              ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected
+                            ? primaryGreen
+                            : Colors.grey.withValues(alpha: 0.3),
+                        width: 2,
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(3),
+                    child: isSelected
+                        ? Container(
+                            decoration: const BoxDecoration(
+                              color: primaryGreen,
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -279,12 +325,8 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
         width: double.infinity,
         child: ElevatedButton(
           onPressed: () {
-            if (_selectedMethod == 'sms') {
-              context.push('/2fa-sms');
-            } else if (_selectedMethod == 'email') {
+            if (_selectedMethod == 'email') {
               context.push('/2fa-email');
-            } else if (_selectedMethod == 'app') {
-              context.push('/2fa-authenticator');
             }
           },
           style: ElevatedButton.styleFrom(

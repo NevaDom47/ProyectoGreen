@@ -23,12 +23,15 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL_NAME = "com.elmercaditoapp/notifications"
+        private const val MEDIA_CHANNEL_NAME = "com.elmercaditoapp/media_optimizer"
         private const val REQ_POST_NOTIFICATIONS = 9001
         private const val EXTRA_ROUTE = "notif_route"
         private const val EXTRA_NOTIF_ID = "notif_id"
     }
 
     private var methodChannel: MethodChannel? = null
+    private var mediaChannel: MethodChannel? = null
+    private val videoMediaHandler = VideoMediaHandler(mainHandler)
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingLaunchPayload: Map<String, String?>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -113,10 +116,20 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+
+        mediaChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MEDIA_CHANNEL_NAME
+        ).apply {
+            setMethodCallHandler { call, result ->
+                videoMediaHandler.handleMethodCall(call, result)
+            }
+        }
     }
 
     override fun onDestroy() {
         clearPendingRunnables()
+        videoMediaHandler.shutdown()
         super.onDestroy()
     }
 

@@ -77,14 +77,29 @@ void main() {
       expect(find.text('Accede a la Frescura del Campo'), findsOneWidget);
     });
 
-    testWidgets('LoginScreen displays the official El Mercadito logo', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: LoginScreen(),
-        ),
-      );
+    testWidgets('LoginScreen displays official El Mercadito and vector Google logo in light and dark modes', (tester) async {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            themeMode: mode,
+            theme: ThemeData.light(),
+            darkTheme: ThemeData.dark(),
+            home: const LoginScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Accede a la Frescura del Campo'), findsOneWidget);
+        expect(find.text('Accede a la Frescura del Campo'), findsOneWidget);
+        expect(find.text('Iniciar con Google'), findsOneWidget);
+
+        final googleLogoFinder = find.byKey(const Key('google_login_logo_svg'));
+        expect(googleLogoFinder, findsOneWidget);
+
+        final googleLogo = tester.widget<SvgPicture>(googleLogoFinder);
+        expect(googleLogo.width, 24);
+        expect(googleLogo.height, 24);
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

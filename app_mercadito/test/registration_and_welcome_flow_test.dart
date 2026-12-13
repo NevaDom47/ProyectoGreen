@@ -7,6 +7,7 @@ import 'package:app_mercadito/screens/welcome_screen.dart';
 import 'package:app_mercadito/screens/age_verification_screen.dart';
 import 'package:app_mercadito/screens/select_role_screen.dart';
 import 'package:app_mercadito/screens/login_screen.dart';
+import 'package:app_mercadito/screens/legal_consent_screen.dart';
 import 'package:app_mercadito/services/user_session.dart';
 
 Widget createTestRouterApp(Widget child) {
@@ -15,6 +16,7 @@ Widget createTestRouterApp(Widget child) {
     routes: [
       GoRoute(path: '/', builder: (context, state) => child),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(path: '/legal-consent', builder: (context, state) => const LegalConsentScreen()),
       GoRoute(path: '/register', builder: (context, state) => const RegisterScreen()),
       GoRoute(
         path: '/verify-registration-email',
@@ -289,9 +291,10 @@ void main() {
       expect(UserSession.isFirstTimeUser, isFalse);
     });
 
-    testWidgets('LoginScreen always routes to WelcomeScreen if user has no defined role',
+    testWidgets('LoginScreen shows Terms & Privacy on first login, returns to login if rejected, and routes to WelcomeScreen when accepted',
         (WidgetTester tester) async {
       expect(UserSession.hasRole, isFalse);
+      expect(UserSession.hasAcceptedLegalPolicies, isFalse);
 
       await tester.pumpWidget(createTestRouterApp(const LoginScreen()));
       await tester.pumpAndSettle();
@@ -306,7 +309,34 @@ void main() {
       await tester.tap(loginBtn);
       await tester.pumpAndSettle();
 
-      // Should be redirected to WelcomeScreen carousel
+      // First-time login must show Terms & Conditions and Privacy Policy consent
+      expect(find.byType(LegalConsentScreen), findsOneWidget);
+      expect(find.text('Términos y Condiciones'), findsWidgets);
+      expect(find.text('Política de Privacidad'), findsOneWidget);
+
+      // Rejecting terms sends user back to LoginScreen without advancing
+      final rejectBtn = find.byKey(const Key('reject_legal_consent_button'));
+      await tester.ensureVisible(rejectBtn);
+      await tester.tap(rejectBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsNothing);
+      expect(UserSession.hasAcceptedLegalPolicies, isFalse);
+
+      // Try logging in again and accept terms
+      await tester.ensureVisible(loginBtn);
+      await tester.tap(loginBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(LegalConsentScreen), findsOneWidget);
+
+      final acceptBtn = find.byKey(const Key('accept_legal_consent_button'));
+      await tester.ensureVisible(acceptBtn);
+      await tester.tap(acceptBtn);
+      await tester.pumpAndSettle();
+
+      // Accepted terms allow proceeding to WelcomeScreen carousel
+      expect(UserSession.hasAcceptedLegalPolicies, isTrue);
       expect(find.textContaining('Bienvenido a'), findsOneWidget);
       expect(find.text('Empezar'), findsOneWidget);
     });

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../data/global_state.dart';
 import '../models/coupon_model.dart';
 import '../services/coupons_service.dart';
+import '../services/negotiation_closure_service.dart';
 import '../services/reviews_service.dart';
 import '../services/user_session.dart';
 import '../widgets/verified_badge.dart';
@@ -451,12 +452,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // 2. TARJETA RESUMEN DE VENTAS (4 KPIS)
   // ---------------------------------------------------------------------------
   Widget _buildSalesSummaryCard(bool isDark, Color cardBg, Color cardBorder) {
-    final totalSales = _calculateTotalSales();
-    final orders = _calculateOrdersCount();
-    final clients = _calculateClientsCount();
-    final rating = _calculateRating();
+    return ValueListenableBuilder<List<FinalizedNegotiationRecord>>(
+      valueListenable: NegotiationClosureService.instance.recordsNotifier,
+      builder: (context, liveRecords, _) {
+        final totalSales = _calculateTotalSales();
+        final orders = _calculateOrdersCount() + liveRecords.length;
+        final completedLive =
+            NegotiationClosureService.instance.getProviderCompletedCount();
+        final clients = _calculateClientsCount();
+        final rating = _calculateRating();
 
-    return Container(
+        return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: cardBg,
@@ -593,7 +599,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       : const Color(0xFFF3E8FF),
                   title: 'Negociaciones',
                   value: orders.toString(),
-                  trendText: '↑ 12% vs. semana anterior',
+                  trendText: liveRecords.isNotEmpty
+                      ? '${liveRecords.length} realizadas • $completedLive completadas'
+                      : '↑ 12% vs. semana anterior',
                 ),
               ),
             ],
@@ -636,6 +644,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
+    );
+      },
     );
   }
 
@@ -1069,17 +1079,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 16),
 
           // Items de negociaciones
-          Column(
-            children: [
-              for (int i = 0; i < _recentNegotiations.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    color: isDark ? const Color(0xFF1E382E) : const Color(0xFFF1F5F9),
-                    height: 18,
-                  ),
-                _buildNegotiationRow(_recentNegotiations[i], isDark),
-              ],
-            ],
+          ValueListenableBuilder<List<FinalizedNegotiationRecord>>(
+            valueListenable: NegotiationClosureService.instance.recordsNotifier,
+            builder: (context, liveRecords, _) {
+              final dynamicItems = liveRecords.map((rec) {
+                return RecentNegotiationItem(
+                  id: rec.negotiationNumber,
+                  product: '${rec.productName} (${rec.quantity} ${rec.unit})',
+                  buyer: rec.buyerName,
+                  amount: rec.finalTotal,
+                  status: rec.isCompletedForProvider ? 'Completado' : 'Realizada',
+                  timeAgo: 'Recién cerrada',
+                  imageUrl: rec.imageUrl,
+                );
+              }).toList();
+              final combined = [...dynamicItems, ..._recentNegotiations].take(5).toList();
+              return Column(
+                children: [
+                  for (int i = 0; i < combined.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        color: isDark ? const Color(0xFF1E382E) : const Color(0xFFF1F5F9),
+                        height: 18,
+                      ),
+                    _buildNegotiationRow(combined[i], isDark),
+                  ],
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1090,6 +1117,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Color statusColor;
     if (item.status == 'Completado') {
       statusColor = isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+    } else if (item.status == 'Realizada') {
+      statusColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF0284C7);
     } else if (item.status == 'Pendiente') {
       statusColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
     } else if (item.status == 'Cancelado') {

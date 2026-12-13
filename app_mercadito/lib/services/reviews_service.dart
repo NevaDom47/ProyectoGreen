@@ -315,6 +315,347 @@ class ReviewsService {
   final ValueNotifier<int> reviewsRevision = ValueNotifier(0);
 
   // ---------------------------------------------------------------------------
+  // Listas compartidas de Reseñas en UI (Comprador <-> Proveedor)
+  // ---------------------------------------------------------------------------
+
+  final List<Map<String, dynamic>> buyerPendingReviewItems =
+      _createDefaultBuyerPendingItems();
+
+  final List<Map<String, dynamic>> buyerCompletedReviewItems =
+      _createDefaultBuyerCompletedItems();
+
+  final List<Map<String, dynamic>> providerPendingReviewItems =
+      _createDefaultProviderPendingItems();
+
+  final List<Map<String, dynamic>> providerCompletedReviewItems =
+      _createDefaultProviderCompletedItems();
+
+  static List<Map<String, dynamic>> _createDefaultBuyerPendingItems() => [
+    {
+      'orderId': '#NEG-00001',
+      'negotiationId': 'NEG-00001',
+      'productName': 'Tomates Heirloom',
+      'vendor': 'Finca La Esperanza',
+      'vendorVerified': true,
+      'imageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK1u8etbY5cHiRod_Fsz0_cuGTPBYf1Kj3M9WWtxHKJPGQ80EV82hmsmCV_Gt93yIiAAYRrHcpjpcGQvWY6oCOXHF5JcfmhpwXq5fj6OyrK4y_GaFvJgKHtBGGRbV3fH5b06o4tW0WeCL9448PUxQhHSfSX58eVK_lx7JUhms8WnRMbpDqcWul-oB60GyFZHNBDb6ouVvsT47SpGzBpuWhNyUDtZ7iBTFmBGB6DtwzTd28a4GMKjluGv3yihiGBfs1OZehh14Ktak',
+      'completedDate': '24 de Mayo, 2026',
+      'finalPrice': '\$1.80/kg',
+      'originalPrice': '\$2.20/kg',
+      'quantity': '150 kg',
+      'totalAmount': '\$270.00',
+      'savings': '\$60.00',
+      'deliveryMethod': 'Entrega directa en bodega',
+      'paymentTerms': 'Contra entrega • Factura aprobada',
+      'daysSinceCompleted': 4, // >= 3 -> Habilitado para reseñar
+    },
+    {
+      'orderId': '#NEG-00002',
+      'negotiationId': 'NEG-00002',
+      'productName': 'Miel Silvestre',
+      'vendor': 'Apicultura Los Pinos',
+      'vendorVerified': true,
+      'imageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCXVjjLbAdq-qPVQ_4K3NOYusCymD1EzqS1kC-Lo2r8QtaXyo5pkWNSGVhL5GRtQdbQGSokSKklmFZQkqOdUI4YyvMbTzXiN4AXEBPr5cPtwmDPhu-Xq-fe5DmDEQ7bb12IupTY6GlguVCGhQguSo9BlaDDC8cklW1Mk-PM8CK-6xz9XhSIfBgoT5YJi9nx55BRZ0yONRnrZSQ4Xft817qS_jLiuOtjEbCKVWGb-EVrUn1Ker8c_Z-DsulYXVud8E41W1UHegQnM4Q',
+      'completedDate': '18 de Mayo, 2026',
+      'finalPrice': '\$8.50/frasco',
+      'originalPrice': '\$10.00/frasco',
+      'quantity': '20 frascos',
+      'totalAmount': '\$170.00',
+      'savings': '\$30.00',
+      'deliveryMethod': 'Envío asegurado en cajas especiales',
+      'paymentTerms': 'Transferencia bancaria previa',
+      'daysSinceCompleted': 1, // < 3 -> Bloqueado (faltan 2 días)
+    },
+    {
+      'orderId': '#NEG-00003',
+      'negotiationId': 'NEG-00003',
+      'productName': 'Queso Curado',
+      'vendor': 'Lácteos del Valle',
+      'vendorVerified': true,
+      'imageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDjdenPCC0s2roiOH2l6Sz2N-rAy2Z5-g76EAQ8oY8i6fZ5WyY2RRz3m5HRw-qieLTCWthbVvW_NkOtrz91LyjbwmmFV3VWJCDt0pchBuJrLF59mdAp64Rn-cCXRH2AIoNWH4L9A2VYArB1_irCME483PC-rXFcRaoC0hmqStlNSBMRqPK9gbl78IDP5FVW173bEhD9BhIOUJQeqA2wimkZJkE_AjWeDrXQdWreMOCFy5wZuNYYGotHD0NLXVKdDdHHms4qWYhrVOc',
+      'completedDate': '12 de Mayo, 2026',
+      'finalPrice': '\$12.00/pieza',
+      'originalPrice': '\$14.50/pieza',
+      'quantity': '15 piezas',
+      'totalAmount': '\$180.00',
+      'savings': '\$37.50',
+      'deliveryMethod': 'Cadena de frío controlada',
+      'paymentTerms': 'Crédito a 15 días tras recepción',
+      'daysSinceCompleted': 2, // < 3 -> Bloqueado (falta 1 día)
+    },
+  ];
+
+  static List<Map<String, dynamic>> _createDefaultBuyerCompletedItems() => [
+    {
+      'orderId': '#NEG-00004',
+      'negotiationId': 'NEG-00004',
+      'productName': 'Cesta de Verduras Mixtas',
+      'vendor': 'Huerta San Miguel',
+      'vendorVerified': true,
+      'timeAgo': 'Hace 2 semanas',
+      'completedDate': '10 de Mayo, 2026',
+      'finalPrice': '\$25.00/cesta',
+      'originalPrice': '\$30.00/cesta',
+      'quantity': '2 cestas',
+      'totalAmount': '\$50.00',
+      'rating': 5,
+      'tags': ['Excelente calidad', 'Frescura garantizada', 'Empaque cuidadoso'],
+      'comment': 'Excelente calidad, todo muy fresco. Los pimientos estaban espectaculares y el empaque muy cuidadoso.',
+      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK1u8etbY5cHiRod_Fsz0_cuGTPBYf1Kj3M9WWtxHKJPGQ80EV82hmsmCV_Gt93yIiAAYRrHcpjpcGQvWY6oCOXHF5JcfmhpwXq5fj6OyrK4y_GaFvJgKHtBGGRbV3fH5b06o4tW0WeCL9448PUxQhHSfSX58eVK_lx7JUhms8WnRMbpDqcWul-oB60GyFZHNBDb6ouVvsT47SpGzBpuWhNyUDtZ7iBTFmBGB6DtwzTd28a4GMKjluGv3yihiGBfs1OZehh14Ktak',
+      'userPhotoUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDkExJjnogapAzYJSb7dQcgEWoBPwi2xrSMgswCUDDdVdRIXBZrVUKFDHMFPh8uh9DUS0PoOVg9IrZX3QGXegq2vzNujlg8qkX9oTAilz4-qbfjAC8xvPkNtl_X5ZFNpvFUAB6cbjL0rQECyadtUul-xcUGi73dT-_8e1Rr3QDvasFOTid1uiY8_3qwe0DHWwWnt-yKwa_USTLTgTbZYGYoRW7zLXOSazPfHD2Ouw_9Onw8CMHvzMiClYcBiFiabXucIHwkS4Ts75c',
+      'producerReply': '¡Muchas gracias por tu comentario! Nos alegra mucho saber que disfrutaste la frescura de nuestra cosecha. Trabajamos con mucho cariño para que cada empaque llegue perfecto a tu mesa. - Huerta San Miguel',
+    },
+    {
+      'orderId': '#NEG-00005',
+      'negotiationId': 'NEG-00005',
+      'productName': 'Aceite de Oliva Virgen Extra',
+      'vendor': 'Olivar Los Cerezos',
+      'vendorVerified': true,
+      'timeAgo': 'Hace 1 mes',
+      'completedDate': '28 de Abril, 2026',
+      'finalPrice': '\$14.00/botella',
+      'originalPrice': '\$16.50/botella',
+      'quantity': '5 botellas',
+      'totalAmount': '\$70.00',
+      'rating': 4,
+      'tags': ['Buen sabor', 'Puntualidad'],
+      'comment': 'Muy buen sabor, intenso y con toques frutales. Ideal para ensaladas.',
+      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCXVjjLbAdq-qPVQ_4K3NOYusCymD1EzqS1kC-Lo2r8QtaXyo5pkWNSGVhL5GRtQdbQGSokSKklmFZQkqOdUI4YyvMbTzXiN4AXEBPr5cPtwmDPhu-Xq-fe5DmDEQ7bb12IupTY6GlguVCGhQguSo9BlaDDC8cklW1Mk-PM8CK-6xz9XhSIfBgoT5YJi9nx55BRZ0yONRnrZSQ4Xft817qS_jLiuOtjEbCKVWGb-EVrUn1Ker8c_Z-DsulYXVud8E41W1UHegQnM4Q',
+      'userPhotoUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDP2SAhDf3xiSDi_M640MlgD1SQS_efXAy3Nge5f61w_PC0JqfPVQnJ_kzRN9OgQrCitc4c0LnJKeKKJHU00mVz4zapAJiBALXB2tF9-vkiIl8iYScPOcNMZwg2qMrHJfOf4och7hchrTrvSDLEMP3wTPctSP4iDgSaaRlygMLAx9hQgab4WuZ3LM2naJkAN4LC7H4CrZZrEyxehsOObIA6mq_8FYKPBB7xwkEQ9p6uL63m30AzftO3X0FNrF6k_45fChAU1ky479Y',
+      'producerReply': null,
+    },
+  ];
+
+  static List<Map<String, dynamic>> _createDefaultProviderPendingItems() => [
+    {
+      'orderId': '#NEG-00004',
+      'negotiationId': 'NEG-00004',
+      'productName': 'Cesta de Verduras Mixtas',
+      'buyer': 'Mariana Ortiz',
+      'buyerAvatar': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDkExJjnogapAzYJSb7dQcgEWoBPwi2xrSMgswCUDDdVdRIXBZrVUKFDHMFPh8uh9DUS0PoOVg9IrZX3QGXegq2vzNujlg8qkX9oTAilz4-qbfjAC8xvPkNtl_X5ZFNpvFUAB6cbjL0rQECyadtUul-xcUGi73dT-_8e1Rr3QDvasFOTid1uiY8_3qwe0DHWwWnt-yKwa_USTLTgTbZYGYoRW7zLXOSazPfHD2Ouw_9Onw8CMHvzMiClYcBiFiabXucIHwkS4Ts75c',
+      'timeAgo': 'Hace 2 días',
+      'completedDate': '10 de Mayo, 2026',
+      'finalPrice': '\$25.00/cesta',
+      'quantity': '2 cestas',
+      'totalAmount': '\$50.00',
+      'rating': 5,
+      'tags': ['Excelente calidad', 'Frescura garantizada', 'Empaque cuidadoso'],
+      'comment': 'Excelente calidad, todo muy fresco. Los pimientos estaban espectaculares y el empaque muy cuidadoso.',
+      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCK1u8etbY5cHiRod_Fsz0_cuGTPBYf1Kj3M9WWtxHKJPGQ80EV82hmsmCV_Gt93yIiAAYRrHcpjpcGQvWY6oCOXHF5JcfmhpwXq5fj6OyrK4y_GaFvJgKHtBGGRbV3fH5b06o4tW0WeCL9448PUxQhHSfSX58eVK_lx7JUhms8WnRMbpDqcWul-oB60GyFZHNBDb6ouVvsT47SpGzBpuWhNyUDtZ7iBTFmBGB6DtwzTd28a4GMKjluGv3yihiGBfs1OZehh14Ktak',
+      'producerReply': null,
+    },
+  ];
+
+  static List<Map<String, dynamic>> _createDefaultProviderCompletedItems() => [
+    {
+      'orderId': '#NEG-00005',
+      'negotiationId': 'NEG-00005',
+      'productName': 'Aceite de Oliva Virgen Extra',
+      'buyer': 'Carlos Ruiz',
+      'buyerAvatar': 'https://lh3.googleusercontent.com/aida-public/AB6AXuDP2SAhDf3xiSDi_M640MlgD1SQS_efXAy3Nge5f61w_PC0JqfPVQnJ_kzRN9OgQrCitc4c0LnJKeKKJHU00mVz4zapAJiBALXB2tF9-vkiIl8iYScPOcNMZwg2qMrHJfOf4och7hchrTrvSDLEMP3wTPctSP4iDgSaaRlygMLAx9hQgab4WuZ3LM2naJkAN4LC7H4CrZZrEyxehsOObIA6mq_8FYKPBB7xwkEQ9p6uL63m30AzftO3X0FNrF6k_45fChAU1ky479Y',
+      'timeAgo': 'Hace 1 mes',
+      'completedDate': '28 de Abril, 2026',
+      'finalPrice': '\$14.00/botella',
+      'quantity': '5 botellas',
+      'totalAmount': '\$70.00',
+      'rating': 4,
+      'tags': ['Buen sabor', 'Puntualidad'],
+      'comment': 'Muy buen sabor, intenso y con toques frutales. Ideal para ensaladas.',
+      'productImageUrl': 'https://lh3.googleusercontent.com/aida-public/AB6AXuCXVjjLbAdq-qPVQ_4K3NOYusCymD1EzqS1kC-Lo2r8QtaXyo5pkWNSGVhL5GRtQdbQGSokSKklmFZQkqOdUI4YyvMbTzXiN4AXEBPr5cPtwmDPhu-Xq-fe5DmDEQ7bb12IupTY6GlguVCGhQguSo9BlaDDC8cklW1Mk-PM8CK-6xz9XhSIfBgoT5YJi9nx55BRZ0yONRnrZSQ4Xft817qS_jLiuOtjEbCKVWGb-EVrUn1Ker8c_Z-DsulYXVud8E41W1UHegQnM4Q',
+      'producerReply': '¡Muchas gracias Carlos! Cuidamos cada detalle en la prensa de las olivas para garantizar ese perfil frutal único. - Huerta San Miguel',
+      'replyDate': 'Hace 3 semanas',
+    },
+  ];
+
+  /// Registra una negociación finalizada como pendiente de reseña para el comprador.
+  void addPendingReviewFromFinalizedNegotiation({
+    required String negotiationNumber,
+    required String productName,
+    required String vendorName,
+    required String buyerName,
+    required String imageUrl,
+    required String completedDateLabel,
+    required String finalPriceLabel,
+    String? originalPriceLabel,
+    required String quantityLabel,
+    required String totalAmountLabel,
+    String? savingsLabel,
+    String deliveryMethod = 'Coordinado en El Mercadito',
+    String paymentTerms = 'Acuerdo directo emitido en PDF',
+    bool allowImmediateReview = true,
+  }) {
+    final normalizedOrderId = negotiationNumber.startsWith('#')
+        ? negotiationNumber
+        : '#$negotiationNumber';
+    final cleanNegId = normalizedOrderId.replaceFirst('#', '');
+
+    buyerPendingReviewItems.removeWhere(
+      (e) =>
+          (e['orderId'] ?? '').toString() == normalizedOrderId ||
+          (e['negotiationId'] ?? '').toString() == cleanNegId,
+    );
+
+    buyerPendingReviewItems.insert(0, {
+      'orderId': normalizedOrderId,
+      'negotiationId': cleanNegId,
+      'productName': productName,
+      'vendor': vendorName,
+      'vendorVerified': true,
+      'buyer': buyerName,
+      'imageUrl': imageUrl,
+      'completedDate': completedDateLabel,
+      'finalPrice': finalPriceLabel,
+      'originalPrice': originalPriceLabel,
+      'quantity': quantityLabel,
+      'totalAmount': totalAmountLabel,
+      'savings': savingsLabel,
+      'deliveryMethod': deliveryMethod,
+      'paymentTerms': paymentTerms,
+      'daysSinceCompleted': allowImmediateReview ? 3 : 0,
+      'allowImmediateReview': allowImmediateReview,
+    });
+
+    if (!_negotiationReviews.any((r) => r.orderId == normalizedOrderId)) {
+      _negotiationReviews.insert(
+        0,
+        ProductNegotiationReview(
+          orderId: normalizedOrderId,
+          negotiationId: cleanNegId,
+          productName: productName,
+          vendor: vendorName,
+          vendorVerified: true,
+          buyer: buyerName,
+          imageUrl: imageUrl,
+          completedDate: allowImmediateReview
+              ? DateTime.now().subtract(const Duration(days: 3))
+              : DateTime.now(),
+          formattedCompletedDate: completedDateLabel,
+          finalPrice: finalPriceLabel,
+          originalPrice: originalPriceLabel,
+          quantity: quantityLabel,
+          totalAmount: totalAmountLabel,
+          savings: savingsLabel,
+          deliveryMethod: deliveryMethod,
+          paymentTerms: paymentTerms,
+        ),
+      );
+    }
+
+    reviewsRevision.value++;
+  }
+
+  /// Registra la reseña enviada por el comprador y la coloca pendiente por responder al proveedor.
+  void submitBuyerReviewEntry({
+    required Map<String, dynamic> item,
+    required int rating,
+    required String comment,
+    required List<String> tags,
+    required bool photoAttached,
+    String? buyerName,
+    String? buyerAvatar,
+  }) {
+    final orderId = (item['orderId'] ?? '').toString();
+    final negotiationId =
+        (item['negotiationId'] ?? orderId.replaceFirst('#', '')).toString();
+    final resolvedBuyer =
+        (buyerName ?? item['buyer'] ?? 'Juan Pérez').toString();
+    final resolvedPhoto = photoAttached
+        ? 'https://lh3.googleusercontent.com/aida-public/AB6AXuAmMGAtTpTPkjMWwNJsge_OEQkQcXikr1fQs3EOJW2BYd391R1uLWOWTIkZ8cEljuOwkk4YqdaAE82pvoOIhudKNFsD_XX3OL73RZW_WKVXeqRuxjY5ub9SYSyJ34AW6wJxJ7ScNjlu57HMiPKY936qyAOwuEPwk5R_3_agxbB-FTknORFByNpWC7WZi8LYUewfP6H55vJ3FzOI_xvehALO31NPZK7Ce2I3Qk3Qjb_ckJ598nAZXoMaG0P-stXcC9CranJTnBZhg_4'
+        : null;
+
+    buyerCompletedReviewItems.insert(0, {
+      'orderId': orderId,
+      'negotiationId': negotiationId,
+      'productName': item['productName'],
+      'vendor': item['vendor'],
+      'vendorVerified': item['vendorVerified'] ?? true,
+      'buyer': resolvedBuyer,
+      'timeAgo': 'Ahora mismo',
+      'completedDate': item['completedDate'] ?? 'Hoy',
+      'finalPrice': item['finalPrice'] ?? '\$1.80/kg',
+      'originalPrice': item['originalPrice'],
+      'quantity': item['quantity'] ?? '1 unidad',
+      'totalAmount': item['totalAmount'] ?? '\$0.00',
+      'rating': rating,
+      'tags': List<String>.from(tags),
+      'comment': comment,
+      'productImageUrl': item['imageUrl'],
+      'userPhotoUrl': resolvedPhoto,
+      'producerReply': null,
+    });
+
+    // Colocar en la bandeja "Por Responder" del proveedor
+    providerPendingReviewItems.removeWhere(
+      (e) => (e['orderId'] ?? '').toString() == orderId,
+    );
+    providerPendingReviewItems.insert(0, {
+      'orderId': orderId,
+      'negotiationId': negotiationId,
+      'productName': item['productName'],
+      'vendor': item['vendor'],
+      'buyer': resolvedBuyer,
+      'buyerAvatar': buyerAvatar ?? '',
+      'timeAgo': 'Ahora mismo',
+      'completedDate': item['completedDate'] ?? 'Hoy',
+      'finalPrice': item['finalPrice'] ?? '\$1.80/kg',
+      'quantity': item['quantity'] ?? '1 unidad',
+      'totalAmount': item['totalAmount'] ?? '\$0.00',
+      'rating': rating,
+      'tags': List<String>.from(tags),
+      'comment': comment,
+      'productImageUrl': item['imageUrl'],
+      'producerReply': null,
+    });
+
+    buyerPendingReviewItems.removeWhere((e) => e['orderId'] == orderId);
+
+    final index = _negotiationReviews.indexWhere((r) => r.orderId == orderId);
+    if (index != -1) {
+      final review = _negotiationReviews[index];
+      review.rating = rating;
+      review.comment = comment;
+      review.tags = List<String>.from(tags);
+      review.userPhotoUrl = resolvedPhoto;
+      review.reviewDate = DateTime.now();
+    }
+
+    reviewsRevision.value++;
+  }
+
+  /// Registra la respuesta del proveedor a una reseña de cliente y sincroniza la vista del comprador.
+  void submitProviderReplyEntry({
+    required Map<String, dynamic> item,
+    required String replyText,
+  }) {
+    final cleanReply = replyText.trim();
+    final orderId = (item['orderId'] ?? '').toString();
+
+    item['producerReply'] = cleanReply;
+    item['replyDate'] = 'Recién respondido';
+
+    providerPendingReviewItems.remove(item);
+    providerPendingReviewItems.removeWhere(
+      (e) => (e['orderId'] ?? '').toString() == orderId && orderId.isNotEmpty,
+    );
+    providerCompletedReviewItems.insert(0, item);
+
+    for (final buyerItem in buyerCompletedReviewItems) {
+      if ((buyerItem['orderId'] ?? '').toString() == orderId &&
+          orderId.isNotEmpty) {
+        buyerItem['producerReply'] = cleanReply;
+        buyerItem['replyDate'] = 'Recién respondido';
+      }
+    }
+
+    final index = _negotiationReviews.indexWhere((r) => r.orderId == orderId);
+    if (index != -1) {
+      _negotiationReviews[index].producerReply = cleanReply;
+      _negotiationReviews[index].replyDate = DateTime.now();
+    }
+
+    reviewsRevision.value++;
+  }
+
+  // ---------------------------------------------------------------------------
   // Métodos para el Comprador
   // ---------------------------------------------------------------------------
 
@@ -864,6 +1205,18 @@ class ReviewsService {
     _negotiationReviews.addAll(_createDefaultNegotiationReviews());
     _directReviews.clear();
     _directReviews.addAll(_createDefaultDirectReviews());
+    buyerPendingReviewItems
+      ..clear()
+      ..addAll(_createDefaultBuyerPendingItems());
+    buyerCompletedReviewItems
+      ..clear()
+      ..addAll(_createDefaultBuyerCompletedItems());
+    providerPendingReviewItems
+      ..clear()
+      ..addAll(_createDefaultProviderPendingItems());
+    providerCompletedReviewItems
+      ..clear()
+      ..addAll(_createDefaultProviderCompletedItems());
     reviewsRevision.value++;
   }
 }

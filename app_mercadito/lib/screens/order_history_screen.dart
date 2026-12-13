@@ -815,15 +815,25 @@ class InteractiveOrderCard extends StatelessWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => const Icon(
-                              Icons.image_outlined,
-                              color: Colors.grey,
-                              size: 32,
-                            ),
-                          ),
+                          child: imageUrl.startsWith('assets/')
+                              ? Image.asset(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => const Icon(
+                                    Icons.image_outlined,
+                                    color: Colors.grey,
+                                    size: 32,
+                                  ),
+                                )
+                              : Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => const Icon(
+                                    Icons.image_outlined,
+                                    color: Colors.grey,
+                                    size: 32,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

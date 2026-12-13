@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/standard_catalog_product.dart';
+import '../services/media_optimization_service.dart';
 import '../services/standard_product_catalog_service.dart';
 import '../services/sound_service.dart';
 import '../services/tutorial_service.dart';
 import '../services/user_session.dart';
+import '../theme/app_theme.dart';
+import '../widgets/bouncing_button.dart';
 
 class UnitPricingConfig {
   String unit;
@@ -56,10 +62,12 @@ class UnitPricingConfig {
 
 class AddProductScreen extends StatefulWidget {
   final Map<String, dynamic>? initialProduct;
+  final MediaOptimizationService? mediaService;
 
   const AddProductScreen({
     super.key,
     this.initialProduct,
+    this.mediaService,
   });
 
   static final GlobalKey tutorialPreviewKey = GlobalKey();
@@ -281,8 +289,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   // Media state (Up to 8 photos + strictly 1 pinned video)
+  late final MediaOptimizationService _mediaService;
   late List<String> _photos;
   String? _videoUrl;
+  final Map<String, OptimizedPhotoResult> _photoMetadata = {};
+  OptimizedVideoResult? _videoMetadata;
   int _selectedPhotoIndex = 0;
   String _previewMode = 'detalle'; // 'detalle' o 'mayor'
   Timer? _tutorialTimer;
@@ -290,6 +301,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   @override
   void initState() {
     super.initState();
+    _mediaService = widget.mediaService ?? MediaOptimizationService();
     final p = widget.initialProduct;
     final initialName = p?['name']?.toString() ?? '';
 
@@ -736,7 +748,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   void _removePhoto(int index) {
     setState(() {
-      _photos.removeAt(index);
+      final removedPath = _photos.removeAt(index);
+      _photoMetadata.remove(removedPath);
       if (_selectedPhotoIndex >= _photos.length) {
         _selectedPhotoIndex = _photos.isEmpty ? 0 : _photos.length - 1;
       }
@@ -746,629 +759,1158 @@ class _AddProductScreenState extends State<AddProductScreen> {
   void _removeVideo() {
     setState(() {
       _videoUrl = null;
+      _videoMetadata = null;
     });
+    _showMediaToast(
+      'Video del producto eliminado.',
+      backgroundColor: const Color(0xFFC05621),
+      icon: Icons.delete_outline,
+    );
+  }
+
+  void _showMediaToast(
+    String message, {
+    required Color backgroundColor,
+    required IconData icon,
+    Duration duration = const Duration(seconds: 3),
+  }) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.delete_outline, color: Colors.white, size: 18),
-            SizedBox(width: 8),
-            Text(
-              'Video del producto eliminado.',
-              style: TextStyle(fontFamily: 'Plus Jakarta Sans'),
+            Icon(icon, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 12),
+              ),
             ),
           ],
         ),
-        backgroundColor: const Color(0xFFC05621),
+        backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
+        duration: duration,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
+    );
+  }
+
+  Widget _buildProductMediaImage(
+    String path, {
+    BoxFit fit = BoxFit.cover,
+    Widget? fallback,
+  }) {
+    final Widget fallbackWidget = fallback ??
+        const Center(
+          child: Icon(Icons.image, color: primaryColor),
+        );
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        width: double.infinity,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => fallbackWidget,
+      );
+    }
+    if (!path.startsWith('http://') && !path.startsWith('https://') && !kIsWeb) {
+      return Image.file(
+        File(path),
+        width: double.infinity,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => fallbackWidget,
+      );
+    }
+    return Image.network(
+      path,
+      width: double.infinity,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => fallbackWidget,
     );
   }
 
   void _showAddMediaModal() {
     final photoUrlCtrl = TextEditingController();
     final videoUrlCtrl = TextEditingController();
-    String activeTab = _photos.length >= 8 && _videoUrl == null ? 'video' : 'photo';
+    String activeTab = _photos.length >= ProductMediaPolicy.maxPhotosPerProduct && _videoUrl == null
+        ? 'video'
+        : 'photo';
+    bool isProcessingMedia = false;
+    String processingMessage = '';
+    String? modalError;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: surfaceColor,
+      backgroundColor: AppTheme.getCardColor(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
+            final bool isDarkModal = Theme.of(modalCtx).brightness == Brightness.dark;
+            final Color modalBg = AppTheme.getCardColor(modalCtx);
+            final Color modalSurface = AppTheme.getInputColor(modalCtx);
+            final Color modalPrimary = AppTheme.getPrimaryColor(modalCtx);
+            final Color modalText = AppTheme.getTextColor(modalCtx);
+            final Color modalSubtext = AppTheme.getSecondaryTextColor(modalCtx);
+            final Color modalBorder = AppTheme.getBorderColor(modalCtx);
+            final Color videoAccent = isDarkModal ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
+            const Color videoBtnBg = Color(0xFF0369A1);
+
             final isPhotoTab = activeTab == 'photo';
-            final canAddPhotos = _photos.length < 8;
+            final canAddPhotos = _photos.length < ProductMediaPolicy.maxPhotosPerProduct;
             final canAddVideo = _videoUrl == null;
 
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header Modal
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.perm_media_outlined, color: primaryColor, size: 22),
-                            SizedBox(width: 8),
-                            Text(
-                              'Añadir Medios al Producto',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: primaryColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, color: onSurfaceVariant),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
+            Future<void> handleDevicePhoto(ImageSource source) async {
+              if (isProcessingMedia) return;
+              if (_photos.length >= ProductMediaPolicy.maxPhotosPerProduct) {
+                setModalState(() {
+                  modalError = 'Has alcanzado el máximo de ${ProductMediaPolicy.maxPhotosPerProduct} fotografías por producto.';
+                });
+                return;
+              }
+              setModalState(() {
+                isProcessingMedia = true;
+                modalError = null;
+                processingMessage = source == ImageSource.camera
+                    ? 'Capturando y optimizando fotografía...'
+                    : 'Optimizando fotografía desde tu repositorio móvil...';
+              });
 
-                    // Segmented Tabs: Fotos / Video
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: surfaceLow,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: outlineColor),
-                      ),
-                      child: Row(
+              try {
+                final OptimizedPhotoResult? result = await _mediaService.pickAndOptimizePhoto(
+                  source: source,
+                  currentPhotoCount: _photos.length,
+                );
+                if (!modalCtx.mounted) return;
+                if (result == null) {
+                  setModalState(() => isProcessingMedia = false);
+                  return;
+                }
+                setState(() {
+                  _photos.add(result.filePath);
+                  _photoMetadata[result.filePath] = result;
+                  _selectedPhotoIndex = _photos.length - 1;
+                });
+                SoundService.playInAppNotification();
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                _showMediaToast(
+                  'Foto optimizada (${result.formattedSummary}) • ${result.verificationLabel}',
+                  backgroundColor: primaryColor,
+                  icon: Icons.auto_fix_high_rounded,
+                );
+              } on MediaValidationException catch (e) {
+                SoundService.playError();
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  isProcessingMedia = false;
+                  modalError = e.message;
+                });
+              } catch (e) {
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  isProcessingMedia = false;
+                  modalError = 'No se pudo adjuntar ni comprimir la fotografía: $e';
+                });
+              }
+            }
+
+            Future<void> handleDeviceVideo(ImageSource source) async {
+              if (isProcessingMedia) return;
+              if (_videoUrl != null) {
+                setModalState(() {
+                  modalError = 'Solo puedes subir 1 video por producto registrado. Elimina el actual para cambiarlo.';
+                });
+                return;
+              }
+              setModalState(() {
+                isProcessingMedia = true;
+                modalError = null;
+                processingMessage = source == ImageSource.camera
+                    ? 'Validando duración (<=15s) y comprimiendo video...'
+                    : 'Optimizando video (<=15s, <=${ProductMediaPolicy.maxVideoBitrateMbps.toStringAsFixed(1)} Mbps)...';
+              });
+
+              try {
+                final OptimizedVideoResult? result = await _mediaService.pickAndOptimizeVideo(
+                  source: source,
+                  hasExistingVideo: _videoUrl != null,
+                );
+                if (!modalCtx.mounted) return;
+                if (result == null) {
+                  setModalState(() => isProcessingMedia = false);
+                  return;
+                }
+                setState(() {
+                  _videoUrl = result.filePath;
+                  _videoMetadata = result;
+                });
+                SoundService.playInAppNotification();
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                _showMediaToast(
+                  'Video optimizado (${result.formattedSummary}) en última posición.',
+                  backgroundColor: videoBtnBg,
+                  icon: Icons.check_circle_outline,
+                  duration: const Duration(seconds: 4),
+                );
+              } on MediaValidationException catch (e) {
+                SoundService.playError();
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  isProcessingMedia = false;
+                  modalError = e.message;
+                });
+              } catch (e) {
+                if (!modalCtx.mounted) return;
+                setModalState(() {
+                  isProcessingMedia = false;
+                  modalError = 'No se pudo validar u optimizar el video: $e';
+                });
+              }
+            }
+
+            return Container(
+              color: modalBg,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 20,
+                  right: 20,
+                  top: 20,
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header Modal
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          // Tab Fotos
                           Expanded(
-                            child: GestureDetector(
-                              onTap: () => setModalState(() => activeTab = 'photo'),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isPhotoTab ? primaryColor : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(9),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.photo_library_outlined,
-                                      size: 16,
-                                      color: isPhotoTab ? Colors.white : onSurfaceVariant,
+                            child: Row(
+                              children: [
+                                Icon(Icons.perm_media_outlined, color: modalPrimary, size: 22),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Añadir Medios al Producto',
+                                    style: TextStyle(
+                                      fontFamily: 'Plus Jakarta Sans',
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: modalPrimary,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Fotos (${_photos.length}/8)',
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: isPhotoTab ? Colors.white : onSurface,
-                                      ),
-                                    ),
-                                  ],
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          // Tab Video
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => setModalState(() => activeTab = 'video'),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: !isPhotoTab ? const Color(0xFF0369A1) : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(9),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.videocam_outlined,
-                                      size: 16,
-                                      color: !isPhotoTab ? Colors.white : onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Video (${_videoUrl != null ? '1' : '0'}/1)',
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: !isPhotoTab ? Colors.white : onSurface,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                          IconButton(
+                            icon: Icon(Icons.close, color: modalSubtext),
+                            onPressed: isProcessingMedia ? null : () => Navigator.of(ctx).pop(),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
-                    // TAB CONTENIDO: FOTOGRAFÍAS
-                    if (isPhotoTab) ...[
-                      if (!canAddPhotos) ...[
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF4E5),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFFF9A04)),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.info_outline, color: Color(0xFFC05621), size: 20),
-                              SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Has alcanzado el límite máximo de 8 fotografías para este producto. Si deseas agregar una nueva foto, elimina alguna de las actuales.',
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF7B341E),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else ...[
-                        const Text(
-                          'Selecciona una imagen de nuestro catálogo agrícola:',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // Presets Grid
-                        SizedBox(
-                          height: 108,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _sampleImages.length,
-                            separatorBuilder: (context, index) => const SizedBox(width: 10),
-                            itemBuilder: (context, idx) {
-                              final item = _sampleImages[idx];
-                              final isAsset = item['url']!.startsWith('assets/');
-                              final isAlreadyAdded = _photos.contains(item['url']);
-                              return GestureDetector(
-                                onTap: () {
-                                  if (isAlreadyAdded) return;
-                                  if (_photos.length >= 8) return;
-                                  setState(() {
-                                    _photos.add(item['url']!);
-                                    _selectedPhotoIndex = _photos.length - 1;
-                                  });
-                                  Navigator.of(ctx).pop();
-                                },
-                                child: Opacity(
-                                  opacity: isAlreadyAdded ? 0.45 : 1.0,
-                                  child: Container(
-                                    width: 88,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isAlreadyAdded ? primaryColor : outlineColor,
-                                        width: isAlreadyAdded ? 2 : 1,
-                                      ),
-                                      color: surfaceLow,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Expanded(
-                                          child: ClipRRect(
-                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
-                                            child: isAsset
-                                                ? Image.asset(
-                                                    item['url']!,
-                                                    width: double.infinity,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder: (context, error, stackTrace) =>
-                                                        const Icon(Icons.image, color: primaryColor),
-                                                  )
-                                                : Image.network(
-                                                    item['url']!,
-                                                    width: double.infinity,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder: (context, error, stackTrace) =>
-                                                        const Icon(Icons.image, color: primaryColor),
-                                                  ),
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                                          child: Text(
-                                            isAlreadyAdded ? '✓ Agregada' : item['name']!,
-                                            style: TextStyle(
-                                              fontFamily: 'Plus Jakarta Sans',
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: isAlreadyAdded ? primaryColor : onSurface,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'O ingresa URL directa de la imagen:',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: photoUrlCtrl,
-                          decoration: InputDecoration(
-                            hintText: 'https://ejemplo.com/foto_producto.jpg',
-                            prefixIcon: const Icon(Icons.link, color: primaryColor),
-                            filled: true,
-                            fillColor: surfaceLow,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryColor,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: () {
-                              final text = photoUrlCtrl.text.trim();
-                              if (text.isNotEmpty) {
-                                if (_photos.length >= 8) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: const Text('Límite máximo de 8 fotos alcanzado.'),
-                                      backgroundColor: errorColor,
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                setState(() {
-                                  _photos.add(text);
-                                  _selectedPhotoIndex = _photos.length - 1;
-                                });
-                                Navigator.of(ctx).pop();
-                              }
-                            },
-                            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-                            label: Text(
-                              'AGREGAR FOTO (${_photos.length}/8)',
-                              style: const TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ]
-                    // TAB CONTENIDO: VIDEO
-                    else ...[
-                      // Regla explicativa sobre el video
+                      // Segmented Tabs: Fotos / Video
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0369A1).withValues(alpha: 0.08),
+                          color: modalSurface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF0369A1).withValues(alpha: 0.3)),
+                          border: Border.all(color: modalBorder),
                         ),
-                        child: const Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Icon(Icons.video_collection_outlined, color: Color(0xFF0369A1), size: 20),
-                            SizedBox(width: 10),
+                            // Tab Fotos
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Reglas de Video del Producto:',
-                                    style: TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0369A1),
-                                    ),
+                              child: GestureDetector(
+                                onTap: isProcessingMedia
+                                    ? null
+                                    : () => setModalState(() {
+                                          activeTab = 'photo';
+                                          modalError = null;
+                                        }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: isPhotoTab ? modalPrimary : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(9),
                                   ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    '• Máximo 1 video demostrativo por producto.\n• El video siempre se quedará en la última posición del carrusel.\n• No puede colocarse como vista principal del producto.',
-                                    style: TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 10.5,
-                                      color: onSurfaceVariant,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      if (!canAddVideo) ...[
-                        // Already has video
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: surfaceLow,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: outlineColor),
-                          ),
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0369A1).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(Icons.play_circle_fill, color: Color(0xFF0369A1), size: 24),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Video del Producto Configurado',
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.photo_library_outlined,
+                                        size: 16,
+                                        color: isPhotoTab
+                                            ? (isDarkModal ? AppTheme.darkOnPrimary : Colors.white)
+                                            : modalSubtext,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          'Fotos (${_photos.length}/${ProductMediaPolicy.maxPhotosPerProduct})',
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
                                           style: TextStyle(
                                             fontFamily: 'Plus Jakarta Sans',
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
-                                            color: onSurface,
+                                            color: isPhotoTab
+                                                ? (isDarkModal ? AppTheme.darkOnPrimary : Colors.white)
+                                                : modalText,
                                           ),
                                         ),
-                                        Text(
-                                          _videoUrl!,
-                                          style: const TextStyle(
-                                            fontFamily: 'Plus Jakarta Sans',
-                                            fontSize: 10,
-                                            color: onSurfaceVariant,
-                                          ),
-                                          maxLines: 1,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // Tab Video
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: isProcessingMedia
+                                    ? null
+                                    : () => setModalState(() {
+                                          activeTab = 'video';
+                                          modalError = null;
+                                        }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: !isPhotoTab ? videoBtnBg : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.videocam_outlined,
+                                        size: 16,
+                                        color: !isPhotoTab ? Colors.white : modalSubtext,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          'Video (${_videoUrl != null ? '1' : '0'}/1)',
                                           overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontFamily: 'Plus Jakarta Sans',
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: !isPhotoTab ? Colors.white : modalText,
+                                          ),
                                         ),
-                                      ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      if (isProcessingMedia) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: modalPrimary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: modalPrimary.withValues(alpha: 0.35)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: modalPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      processingMessage,
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: modalText,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                height: 42,
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: errorColor,
-                                    side: const BorderSide(color: errorColor),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  minHeight: 4,
+                                  color: modalPrimary,
+                                  backgroundColor: modalBorder,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      if (modalError != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          key: const Key('media_modal_error_banner'),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.functionalError.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppTheme.functionalError.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                color: AppTheme.functionalError,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  modalError!,
+                                  style: TextStyle(
+                                    fontFamily: 'Plus Jakarta Sans',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDarkModal ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
                                   ),
-                                  onPressed: () {
-                                    _removeVideo();
-                                    setModalState(() {});
-                                  },
-                                  icon: const Icon(Icons.delete_outline, size: 18),
-                                  label: const Text(
-                                    'ELIMINAR VIDEO PARA CAMBIARLO',
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => setModalState(() => modalError = null),
+                                child: Icon(Icons.close, size: 16, color: modalSubtext),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+
+                      // TAB CONTENIDO: FOTOGRAFÍAS
+                      if (isPhotoTab) ...[
+                        if (!canAddPhotos) ...[
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppTheme.functionalOffer.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppTheme.functionalOffer),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.info_outline, color: AppTheme.functionalOffer, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Has alcanzado el límite máximo de 8 fotografías para este producto. Si deseas agregar una nueva foto, elimina alguna de las actuales.',
                                     style: TextStyle(
                                       fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: modalText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            'Capturar o adjuntar desde tu repositorio móvil:',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: modalText,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: BouncingButton(
+                                  onTap: isProcessingMedia
+                                      ? null
+                                      : () => handleDevicePhoto(ImageSource.camera),
+                                  child: Container(
+                                    key: const Key('btn_pick_photo_camera'),
+                                    height: 48,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    decoration: BoxDecoration(
+                                      color: modalPrimary,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.photo_camera_rounded,
+                                          size: 18,
+                                          color: isDarkModal ? AppTheme.darkOnPrimary : Colors.white,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            'Tomar Foto',
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDarkModal ? AppTheme.darkOnPrimary : Colors.white,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: BouncingButton(
+                                  onTap: isProcessingMedia
+                                      ? null
+                                      : () => handleDevicePhoto(ImageSource.gallery),
+                                  child: Container(
+                                    key: const Key('btn_pick_photo_gallery'),
+                                    height: 48,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    decoration: BoxDecoration(
+                                      color: modalSurface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: modalPrimary.withValues(alpha: 0.45),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.photo_library_rounded,
+                                          size: 18,
+                                          color: modalPrimary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            'Galería Móvil',
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: modalPrimary,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                      ] else ...[
-                        // Select video presets or custom URL
-                        const Text(
-                          'Selecciona un video de demostración o ingresa URL:',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        ...List.generate(_sampleVideos.length, (idx) {
-                          final v = _sampleVideos[idx];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _videoUrl = v['url'];
-                                });
-                                Navigator.of(ctx).pop();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Video "${v['name']}" agregado (última posición).'),
-                                    backgroundColor: const Color(0xFF0369A1),
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: modalPrimary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.auto_fix_high_outlined, size: 15, color: modalPrimary),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    'Optimización automática: redimensión máx. 1280px y compresión JPEG equilibrada (~420 KB).',
+                                    style: TextStyle(
+                                      fontFamily: 'Plus Jakarta Sans',
+                                      fontSize: 10.5,
+                                      color: modalSubtext,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
-                                );
-                              },
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: surfaceLow,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: outlineColor),
                                 ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.play_circle_outline, color: Color(0xFF0369A1), size: 22),
-                                    const SizedBox(width: 10),
-                                    Expanded(
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'O selecciona una imagen de nuestro catálogo agrícola:',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: modalSubtext,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          // Presets Grid
+                          SizedBox(
+                            height: 108,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _sampleImages.length,
+                              separatorBuilder: (context, index) => const SizedBox(width: 10),
+                              itemBuilder: (context, idx) {
+                                final item = _sampleImages[idx];
+                                final isAlreadyAdded = _photos.contains(item['url']);
+                                return GestureDetector(
+                                  onTap: isProcessingMedia
+                                      ? null
+                                      : () {
+                                          if (isAlreadyAdded) return;
+                                          if (_photos.length >= ProductMediaPolicy.maxPhotosPerProduct) return;
+                                          setState(() {
+                                            _photos.add(item['url']!);
+                                            _selectedPhotoIndex = _photos.length - 1;
+                                          });
+                                          Navigator.of(ctx).pop();
+                                        },
+                                  child: Opacity(
+                                    opacity: isAlreadyAdded ? 0.45 : 1.0,
+                                    child: Container(
+                                      width: 88,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: isAlreadyAdded ? modalPrimary : modalBorder,
+                                          width: isAlreadyAdded ? 2 : 1,
+                                        ),
+                                        color: modalSurface,
+                                      ),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            v['name']!,
-                                            style: const TextStyle(
-                                              fontFamily: 'Plus Jakarta Sans',
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: onSurface,
+                                          Expanded(
+                                            child: ClipRRect(
+                                              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                              child: _buildProductMediaImage(
+                                                item['url']!,
+                                                fallback: Icon(Icons.image, color: modalPrimary),
+                                              ),
                                             ),
                                           ),
-                                          Text(
-                                            'Duración aprox: ${v['duration']}',
-                                            style: const TextStyle(
-                                              fontFamily: 'Plus Jakarta Sans',
-                                              fontSize: 10,
-                                              color: onSurfaceVariant,
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                                            child: Text(
+                                              isAlreadyAdded ? '✓ Agregada' : item['name']!,
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: isAlreadyAdded ? modalPrimary : modalText,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                    const Icon(Icons.add_circle_outline, color: Color(0xFF0369A1), size: 20),
-                                  ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'O ingresa URL directa de la imagen:',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: modalSubtext,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: photoUrlCtrl,
+                            style: TextStyle(color: modalText, fontFamily: 'Manrope'),
+                            decoration: InputDecoration(
+                              hintText: 'https://ejemplo.com/foto_producto.jpg',
+                              hintStyle: TextStyle(color: AppTheme.getTertiaryTextColor(modalCtx)),
+                              prefixIcon: Icon(Icons.link, color: modalPrimary),
+                              filled: true,
+                              fillColor: modalSurface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: modalBorder),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: modalBorder),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: modalPrimary,
+                                foregroundColor: isDarkModal ? AppTheme.darkOnPrimary : Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: isProcessingMedia
+                                  ? null
+                                  : () {
+                                      final text = photoUrlCtrl.text.trim();
+                                      if (text.isEmpty) {
+                                        setModalState(() => modalError = 'Ingresa una URL de imagen válida o elige una foto del dispositivo.');
+                                        return;
+                                      }
+                                      if (_photos.length >= ProductMediaPolicy.maxPhotosPerProduct) {
+                                        setModalState(() => modalError = 'Límite máximo de 8 fotos alcanzado.');
+                                        return;
+                                      }
+                                      setState(() {
+                                        _photos.add(text);
+                                        _selectedPhotoIndex = _photos.length - 1;
+                                      });
+                                      Navigator.of(ctx).pop();
+                                    },
+                              icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                              label: Text(
+                                'AGREGAR FOTO (${_photos.length}/${ProductMediaPolicy.maxPhotosPerProduct})',
+                                style: const TextStyle(
+                                  fontFamily: 'Plus Jakarta Sans',
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
                                 ),
                               ),
                             ),
-                          );
-                        }),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'O ingresa URL directa de video (MP4 / WebM):',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: onSurfaceVariant,
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: videoUrlCtrl,
-                          decoration: InputDecoration(
-                            hintText: 'https://ejemplo.com/video_frescura.mp4',
-                            prefixIcon: const Icon(Icons.videocam_outlined, color: Color(0xFF0369A1)),
-                            filled: true,
-                            fillColor: surfaceLow,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        ],
+                      ]
+                      // TAB CONTENIDO: VIDEO
+                      else ...[
+                        // Reglas estrictas de video
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: videoAccent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: videoAccent.withValues(alpha: 0.35)),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0369A1),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.video_collection_outlined, color: videoAccent, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Política de Video Optimizado:',
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: videoAccent,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '• Máximo 1 video por producto registrado.\n• Duración máxima estricta: ${ProductMediaPolicy.maxVideoDurationSeconds} segundos.\n• Compresión automática a <=${ProductMediaPolicy.maxVideoBitrateMbps.toStringAsFixed(1)} Mbps (<=5.0 MB MP4 HD).\n• Siempre permanecerá anclado en la última posición.',
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 10.5,
+                                        color: modalSubtext,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        if (!canAddVideo) ...[
+                          // Already has video (strict 1-video limit enforced)
+                          Container(
+                            key: const Key('configured_video_summary_card'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: modalSurface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: modalBorder),
                             ),
-                            onPressed: () {
-                              final text = videoUrlCtrl.text.trim();
-                              if (text.isNotEmpty) {
-                                setState(() {
-                                  _videoUrl = text;
-                                });
-                                Navigator.of(ctx).pop();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: const Text('Video agregado exitosamente (ubicado en última posición).'),
-                                    backgroundColor: const Color(0xFF0369A1),
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: videoAccent.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(Icons.play_circle_fill, color: videoAccent, size: 24),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Video del Producto Configurado (1/1)',
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: modalText,
+                                            ),
+                                          ),
+                                          if (_videoMetadata != null) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _videoMetadata!.formattedSummary,
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: videoAccent,
+                                              ),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _videoUrl!,
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 10,
+                                              color: modalSubtext,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.functionalError,
+                                      side: const BorderSide(color: AppTheme.functionalError),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                    onPressed: () {
+                                      _removeVideo();
+                                      setModalState(() => modalError = null);
+                                    },
+                                    icon: const Icon(Icons.delete_outline, size: 18),
+                                    label: const Text(
+                                      'ELIMINAR VIDEO PARA CAMBIARLO',
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.video_call_outlined, size: 20),
-                            label: const Text(
-                              'AGREGAR VIDEO (1/1)',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            'Adjuntar o grabar video desde tu dispositivo:',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: modalText,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: BouncingButton(
+                                  onTap: isProcessingMedia
+                                      ? null
+                                      : () => handleDeviceVideo(ImageSource.gallery),
+                                  child: Container(
+                                    key: const Key('btn_pick_video_gallery'),
+                                    height: 48,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    decoration: BoxDecoration(
+                                      color: videoBtnBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.video_library_rounded, size: 18, color: Colors.white),
+                                        SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            'Repositorio Móvil',
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: BouncingButton(
+                                  onTap: isProcessingMedia
+                                      ? null
+                                      : () => handleDeviceVideo(ImageSource.camera),
+                                  child: Container(
+                                    key: const Key('btn_pick_video_camera'),
+                                    height: 48,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    decoration: BoxDecoration(
+                                      color: modalSurface,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: videoAccent.withValues(alpha: 0.55)),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.videocam_rounded, size: 18, color: videoAccent),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            'Grabar (<=15s)',
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: videoAccent,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'O selecciona un video demo de demostración:',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: modalSubtext,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          ...List.generate(_sampleVideos.length, (idx) {
+                            final v = _sampleVideos[idx];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: InkWell(
+                                onTap: isProcessingMedia
+                                    ? null
+                                    : () {
+                                        if (_videoUrl != null) {
+                                          setModalState(() => modalError = 'Solo puedes subir 1 video por producto.');
+                                          return;
+                                        }
+                                        setState(() {
+                                          _videoUrl = v['url'];
+                                          _videoMetadata = null;
+                                        });
+                                        Navigator.of(ctx).pop();
+                                        _showMediaToast(
+                                          'Video "${v['name']}" agregado (última posición).',
+                                          backgroundColor: videoBtnBg,
+                                          icon: Icons.play_circle_outline,
+                                        );
+                                      },
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: modalSurface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: modalBorder),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.play_circle_outline, color: videoAccent, size: 22),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              v['name']!,
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: modalText,
+                                              ),
+                                            ),
+                                            Text(
+                                              'Duración aprox: ${v['duration']}',
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 10,
+                                                color: modalSubtext,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.add_circle_outline, color: videoAccent, size: 20),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 10),
+                          Text(
+                            'O ingresa URL directa de video (MP4 / WebM):',
+                            style: TextStyle(
+                              fontFamily: 'Plus Jakarta Sans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: modalSubtext,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: videoUrlCtrl,
+                            style: TextStyle(color: modalText, fontFamily: 'Manrope'),
+                            decoration: InputDecoration(
+                              hintText: 'https://ejemplo.com/video_frescura.mp4',
+                              hintStyle: TextStyle(color: AppTheme.getTertiaryTextColor(modalCtx)),
+                              prefixIcon: Icon(Icons.videocam_outlined, color: videoAccent),
+                              filled: true,
+                              fillColor: modalSurface,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: modalBorder),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: modalBorder),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: videoBtnBg,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: isProcessingMedia
+                                  ? null
+                                  : () {
+                                      final text = videoUrlCtrl.text.trim();
+                                      if (text.isEmpty) {
+                                        setModalState(() => modalError = 'Ingresa una URL de video válida o adjúntalo desde tu dispositivo.');
+                                        return;
+                                      }
+                                      if (_videoUrl != null) {
+                                        setModalState(() => modalError = 'Solo se permite 1 video por producto.');
+                                        return;
+                                      }
+                                      setState(() {
+                                        _videoUrl = text;
+                                        _videoMetadata = null;
+                                      });
+                                      Navigator.of(ctx).pop();
+                                      _showMediaToast(
+                                        'Video agregado exitosamente (ubicado en última posición).',
+                                        backgroundColor: videoBtnBg,
+                                        icon: Icons.check_circle_outline,
+                                      );
+                                    },
+                              icon: const Icon(Icons.video_call_outlined, size: 20),
+                              label: const Text(
+                                'AGREGAR VIDEO (1/1)',
+                                style: TextStyle(
+                                  fontFamily: 'Plus Jakarta Sans',
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             );
           },
         );
       },
-    );
+    ).whenComplete(() {
+      photoUrlCtrl.dispose();
+      videoUrlCtrl.dispose();
+    });
   }
 
   void _showUnitsInfoDialog() {
@@ -1655,6 +2197,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
       'photos': _photos,
       'video': _videoUrl,
       'videoUrl': _videoUrl,
+      'exifVerifiedLive': _photoMetadata.values.any((m) => m.exifVerifiedLive),
+      'mediaMetadata': {
+        'photos': _photos
+            .map((p) => _photoMetadata[p]?.toMetadataMap() ??
+                {'path': p, 'source': p.startsWith('assets/') ? 'asset' : 'url'})
+            .toList(),
+        if (_videoMetadata != null) 'video': _videoMetadata!.toMetadataMap(),
+      },
     };
 
     _showSuccessDialog(productData);
@@ -1838,7 +2388,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
     final activePhoto = _photos.isNotEmpty
         ? _photos[_selectedPhotoIndex.clamp(0, _photos.length - 1)]
         : 'assets/images/PapaGemini.png';
-    final isAsset = activePhoto.startsWith('assets/');
 
     Color qualityBgColor = const Color(0xFFDCE9E5);
     Color qualityTextColor = const Color(0xFF016042);
@@ -1919,21 +2468,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                   height: 180,
                                   width: double.infinity,
                                   color: surfaceLow,
-                                  child: isAsset
-                                      ? Image.asset(
-                                          activePhoto,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) => const Center(
-                                            child: Icon(Icons.eco, size: 52, color: primaryColor),
-                                          ),
-                                        )
-                                      : Image.network(
-                                          activePhoto,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) => const Center(
-                                            child: Icon(Icons.eco, size: 52, color: primaryColor),
-                                          ),
-                                        ),
+                                  child: _buildProductMediaImage(
+                                    activePhoto,
+                                    fallback: const Center(
+                                      child: Icon(Icons.eco, size: 52, color: primaryColor),
+                                    ),
+                                  ),
                                 ),
                               ),
                               // Top-Right Favorite Button (Círculo blanco)
@@ -2471,14 +3011,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                           color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
                                         ),
                                         const SizedBox(width: 6),
-                                        Text(
-                                          'VISTA PREVIA DE DETALLE',
-                                          style: TextStyle(
-                                            fontFamily: 'Plus Jakarta Sans',
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
-                                            letterSpacing: 0.5,
+                                        Flexible(
+                                          child: Text(
+                                            'VISTA PREVIA DE DETALLE',
+                                            overflow: TextOverflow.ellipsis,
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                                              letterSpacing: 0.5,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 4),
@@ -2563,24 +3107,32 @@ class _AddProductScreenState extends State<AddProductScreen> {
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
                           children: [
-                            const Icon(Icons.perm_media_outlined, size: 18, color: primaryColor),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'Fotografías del Producto',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: primaryColor,
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.perm_media_outlined, size: 18, color: primaryColor),
+                                  const SizedBox(width: 6),
+                                  const Flexible(
+                                    child: Text(
+                                      'Fotografías del Producto',
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: primaryColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                        Row(
-                          children: [
+                            const SizedBox(width: 8),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                             // Badge contador fotos
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -2706,7 +3258,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           ...List.generate(_photos.length, (index) {
                             final photo = _photos[index];
                             final isSelected = _selectedPhotoIndex == index;
-                            final isAssetPhoto = photo.startsWith('assets/');
                             final isPrincipal = index == 0;
 
                             return Container(
@@ -2733,19 +3284,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                       onTap: () => setState(() => _selectedPhotoIndex = index),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(12),
-                                        child: isAssetPhoto
-                                            ? Image.asset(
-                                                photo,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (context, error, stackTrace) =>
-                                                    const Icon(Icons.image),
-                                              )
-                                            : Image.network(
-                                                photo,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (context, error, stackTrace) =>
-                                                    const Icon(Icons.image),
-                                              ),
+                                        child: _buildProductMediaImage(
+                                          photo,
+                                          fallback: const Icon(Icons.image),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -2873,37 +3415,45 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                           ),
 
                                           // Botón / Indicador Principal (★)
-                                          GestureDetector(
-                                            onTap: !isPrincipal ? () => _setMainPhoto(index) : null,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
-                                              decoration: BoxDecoration(
-                                                color: isPrincipal
-                                                    ? const Color(0xFFFFD700).withValues(alpha: 0.25)
-                                                    : Colors.white.withValues(alpha: 0.12),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    isPrincipal ? Icons.star_rounded : Icons.star_border_rounded,
-                                                    size: 13,
-                                                    color: isPrincipal ? const Color(0xFFFFD700) : Colors.white,
+                                          Expanded(
+                                            child: Center(
+                                              child: GestureDetector(
+                                                onTap: !isPrincipal ? () => _setMainPhoto(index) : null,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: isPrincipal
+                                                        ? const Color(0xFFFFD700).withValues(alpha: 0.25)
+                                                        : Colors.white.withValues(alpha: 0.12),
+                                                    borderRadius: BorderRadius.circular(6),
                                                   ),
-                                                  if (!isPrincipal) ...[
-                                                    const SizedBox(width: 2),
-                                                    const Text(
-                                                      'Principal',
-                                                      style: TextStyle(
-                                                        fontFamily: 'Plus Jakarta Sans',
-                                                        fontSize: 7.5,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: Colors.white,
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        isPrincipal ? Icons.star_rounded : Icons.star_border_rounded,
+                                                        size: 13,
+                                                        color: isPrincipal ? const Color(0xFFFFD700) : Colors.white,
                                                       ),
-                                                    ),
-                                                  ],
-                                                ],
+                                                      if (!isPrincipal) ...[
+                                                        const SizedBox(width: 2),
+                                                        const Flexible(
+                                                          child: Text(
+                                                            'Principal',
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: TextStyle(
+                                                              fontFamily: 'Plus Jakarta Sans',
+                                                              fontSize: 7.5,
+                                                              fontWeight: FontWeight.bold,
+                                                              color: Colors.white,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -3042,15 +3592,35 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                             ),
                                           ),
                                           const SizedBox(height: 2),
-                                          const Text(
-                                            'Video Demo',
-                                            style: TextStyle(
-                                              fontFamily: 'Plus Jakarta Sans',
-                                              fontSize: 8.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white70,
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                                            child: Text(
+                                              _videoMetadata != null
+                                                  ? '${_videoMetadata!.formattedDuration} • ${_videoMetadata!.sizeMb.toStringAsFixed(1)} MB'
+                                                  : 'Video Demo',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white70,
+                                              ),
                                             ),
                                           ),
+                                          if (_videoMetadata != null && _videoMetadata!.optimizedBitrateMbps > 0)
+                                            Text(
+                                              '${_videoMetadata!.optimizedBitrateMbps.toStringAsFixed(1)} Mbps',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 7.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF7DD3FC),
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),
@@ -3062,7 +3632,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                     left: 0,
                                     right: 0,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: Colors.black.withValues(alpha: 0.8),
                                         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
@@ -3072,14 +3642,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
                                         children: [
                                           Icon(Icons.push_pin_outlined, size: 10, color: Color(0xFF38BDF8)),
                                           SizedBox(width: 3),
-                                          Text(
-                                            'ÚLTIMA POSICIÓN',
-                                            style: TextStyle(
-                                              fontFamily: 'Plus Jakarta Sans',
-                                              fontSize: 7.5,
-                                              fontWeight: FontWeight.w900,
-                                              color: Color(0xFF38BDF8),
-                                              letterSpacing: 0.3,
+                                          Flexible(
+                                            child: Text(
+                                              'ÚLTIMA POSICIÓN',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily: 'Plus Jakarta Sans',
+                                                fontSize: 7.5,
+                                                fontWeight: FontWeight.w900,
+                                                color: Color(0xFF38BDF8),
+                                                letterSpacing: 0.3,
+                                              ),
                                             ),
                                           ),
                                         ],

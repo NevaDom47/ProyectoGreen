@@ -1163,6 +1163,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> with Tick
       'salesMode': salesMode,
       'saleType': isWholesale ? 'mayor' : 'detalle',
       'selectedMode': currentMode,
+      'providerId': widget.provider['id'] ?? widget.provider['code'],
       'supplier': widget.provider['name'] ?? 'Don Pedro H.',
       'location': widget.provider['location'] ?? 'Tecomán, Colima',
     };

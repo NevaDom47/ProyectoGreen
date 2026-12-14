@@ -136,46 +136,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              Semantics(
-                button: true,
-                label: 'Cambiar foto de perfil',
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    key: const Key('buyer_profile_avatar_tap'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _openBuyerAvatarPicker(context),
-                    child: Container(
-                      width: 112,
-                      height: 112,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3), width: 4),
-                      ),
-                      padding: const EdgeInsets.all(4),
-                      child: ClipOval(
-                        child: Image(
-                          image: resolveAdaptiveImageProvider(avatarUrl, defaultAsset),
-                          fit: BoxFit.cover,
-                        ),
-                      ),
+          Semantics(
+            button: true,
+            label: 'Cambiar foto de perfil',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                key: const Key('buyer_profile_avatar_tap'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _openBuyerAvatarPicker(context),
+                child: Container(
+                  width: 112,
+                  height: 112,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3), width: 4),
+                  ),
+                  padding: const EdgeInsets.all(4),
+                  child: ClipOval(
+                    child: Image(
+                      image: resolveAdaptiveImageProvider(avatarUrl, defaultAsset),
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: cardColor, width: 2),
-                ),
-                padding: const EdgeInsets.all(6),
-                child: const Icon(Icons.verified, color: Colors.white, size: 16),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 16),
           Text(

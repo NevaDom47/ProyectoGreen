@@ -426,50 +426,32 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Avatar con badge flotante de verificación
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: primaryGreen.withValues(alpha: 0.25), width: 3),
-                      color: primaryGreen.withValues(alpha: 0.1),
-                    ),
-                    child: ClipOval(
-                      child: (buyerAvatar != null && buyerAvatar.isNotEmpty)
-                          ? Image.network(
-                              buyerAvatar,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Icon(
-                                Icons.person,
-                                size: 40,
-                                color: primaryGreen,
-                              ),
-                            )
-                          : Icon(
-                              Icons.person,
-                              size: 40,
-                              color: primaryGreen,
-                            ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: -2,
-                    right: -2,
-                    child: Container(
-                      padding: const EdgeInsets.all(3.5),
-                      decoration: BoxDecoration(
-                        color: primaryGreen,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: cardColor, width: 2),
-                      ),
-                      child: const Icon(Icons.verified, size: 14, color: Colors.white),
-                    ),
-                  ),
-                ],
+              // Avatar del comprador (sin insignia de verificación; solo aplica a proveedores)
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: primaryGreen.withValues(alpha: 0.25), width: 3),
+                  color: primaryGreen.withValues(alpha: 0.1),
+                ),
+                child: ClipOval(
+                  child: (buyerAvatar != null && buyerAvatar.isNotEmpty)
+                      ? Image.network(
+                          buyerAvatar,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            Icons.person,
+                            size: 40,
+                            color: primaryGreen,
+                          ),
+                        )
+                      : Icon(
+                          Icons.person,
+                          size: 40,
+                          color: primaryGreen,
+                        ),
+                ),
               ),
               const SizedBox(width: 16),
 
@@ -553,13 +535,6 @@ class _BuyerProfileScreenState extends State<BuyerProfileScreen> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _buildTrustPill(
-                icon: Icons.verified_user_rounded,
-                text: 'Comprador Verificado',
-                bgColor: isDark ? const Color(0xFF0F231D) : const Color(0xFFECFDF5),
-                textColor: const Color(0xFF065F46),
-                borderColor: const Color(0xFF10B981).withValues(alpha: 0.3),
-              ),
               if (showLoyaltyLevel)
                 _buildTrustPill(
                   icon: Icons.military_tech_rounded,

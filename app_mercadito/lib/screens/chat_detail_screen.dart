@@ -985,7 +985,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with SingleTickerPr
         'businessType':
             matched?['businessType'] ??
             extra?['businessType'] ??
-            'Comprador Verificado',
+            'Comprador',
         'memberSince':
             matched?['memberSince'] ?? extra?['memberSince'] ?? 'Enero 2024',
         'rating': matched?['rating'] ?? extra?['rating'] ?? 4.8,

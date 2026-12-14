@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
 import '../data/countries_states.dart';
 import '../widgets/animated_error_field.dart';
@@ -84,11 +85,56 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
   final _stateController = TextEditingController();
   bool _gpsConfirmed = false;
   bool _confirmingGps = false;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _countryController.text = 'República Dominicana';
+    final existingName = UserSession.fullName?.trim();
+    if (existingName != null && existingName.isNotEmpty) {
+      _businessNameController.text = existingName;
+    }
+    final existingPhone = UserSession.phone?.trim();
+    if (existingPhone != null && existingPhone.isNotEmpty) {
+      final cleanDigits = existingPhone
+          .replaceFirst(RegExp(r'^\+\d+\s*'), '')
+          .replaceAll(RegExp(r'\D'), '');
+      if (cleanDigits.isNotEmpty) {
+        _phoneController.text = cleanDigits;
+      }
+    }
+    if (UserSession.specialty != null &&
+        _specialties.contains(UserSession.specialty)) {
+      _selectedSpecialty = UserSession.specialty;
+    }
+    if (UserSession.salesType != null &&
+        _salesTypes.contains(UserSession.salesType)) {
+      _selectedSalesType = UserSession.salesType;
+    }
+    final existingDesc = UserSession.businessDescription?.trim();
+    if (existingDesc != null && existingDesc.isNotEmpty) {
+      _descriptionController.text = existingDesc;
+    }
+    final existingCountry = UserSession.country?.trim();
+    if (existingCountry != null && existingCountry.isNotEmpty) {
+      _selectedCountry = existingCountry;
+    }
+    _countryController.text = _selectedCountry ?? 'República Dominicana';
+    final existingState = UserSession.state?.trim();
+    if (existingState != null && existingState.isNotEmpty) {
+      _selectedState = existingState;
+      _stateController.text = existingState;
+    }
+    final existingStreet = UserSession.streetAddress?.trim();
+    if (existingStreet != null && existingStreet.isNotEmpty) {
+      _streetController.text = existingStreet;
+    }
+    if (UserSession.weeklySchedule != null &&
+        UserSession.weeklySchedule!.isNotEmpty) {
+      _weeklySchedule
+        ..clear()
+        ..addAll(UserSession.weeklySchedule!.map((d) => d.copyWith()));
+    }
   }
 
   // Step 4 variables
@@ -365,6 +411,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
   }
 
   void _nextStep() {
+    if (_isSaving) return;
     if (_currentStep == 0) {
       final bName = _businessNameController.text.trim();
       final phone = _phoneController.text.trim();
@@ -451,23 +498,68 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
     );
   }
 
-  void _completeOnboarding() {
-    // Save details to session
-    UserSession.fullName = _businessNameController.text.trim();
-    UserSession.phone = '${_selectedPhoneCode.code} ${_phoneController.text.trim()}';
-    UserSession.country = _selectedCountry;
-    UserSession.state = _selectedState;
-    UserSession.streetAddress = _streetController.text.trim();
-    
-    // Default logo/profile if empty
-    UserSession.profilePictureUrl = _pickedProfilePath ?? 'assets/images/Foto Sin perfil Proveedor.png';
-    
-    UserSession.bannerPictureUrl = _pickedBannerPath ?? 'assets/images/Backgorund default.png';
-    UserSession.specialty = _selectedSpecialty;
-    UserSession.salesType = _selectedSalesType;
-    UserSession.businessDescription = _descriptionController.text.trim();
+  Future<void> _completeOnboarding() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    final commercialName = _businessNameController.text.trim();
+    final phone = '${_selectedPhoneCode.code} ${_phoneController.text.trim()}';
+    final country = _selectedCountry ?? 'República Dominicana';
+    final state = _selectedState ?? '';
+    final street = _streetController.text.trim();
+    final specialty = _selectedSpecialty ?? _specialties.first;
+    final salesType = _selectedSalesType ?? _salesTypes.last;
+    final description = _descriptionController.text.trim();
+
+    String profilePic =
+        _pickedProfilePath ??
+        UserSession.profilePictureUrl ??
+        'assets/images/Foto Sin perfil Proveedor.png';
+    if (_pickedProfilePath != null &&
+        !_pickedProfilePath!.startsWith('http') &&
+        !_pickedProfilePath!.startsWith('assets/')) {
+      final uploadedAvatar = await AuthService.instance.uploadProfileImage(
+        localFilePath: _pickedProfilePath!,
+        kind: 'avatar',
+      );
+      if (uploadedAvatar != null && uploadedAvatar.isNotEmpty) {
+        profilePic = uploadedAvatar;
+      }
+    }
+
+    String bannerPic =
+        _pickedBannerPath ??
+        UserSession.bannerPictureUrl ??
+        'assets/images/Backgorund default.png';
+    if (_pickedBannerPath != null &&
+        !_pickedBannerPath!.startsWith('http') &&
+        !_pickedBannerPath!.startsWith('assets/')) {
+      final uploadedBanner = await AuthService.instance.uploadProfileImage(
+        localFilePath: _pickedBannerPath!,
+        kind: 'banner',
+      );
+      if (uploadedBanner != null && uploadedBanner.isNotEmpty) {
+        bannerPic = uploadedBanner;
+      }
+    }
+
     UserSession.saveWeeklySchedule(_weeklySchedule);
-    UserSession.isProviderOnboarded = true;
+
+    await AuthService.instance.completeProviderOnboarding(
+      commercialName: commercialName,
+      phone: phone,
+      specialty: specialty,
+      salesType: salesType,
+      businessDescription: description,
+      country: country,
+      stateProvince: state,
+      streetAddress: street,
+      profilePictureUrl: profilePic,
+      bannerPictureUrl: bannerPic,
+    );
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
 
     // Show premium confirmation SnackBar
     ScaffoldMessenger.of(context).showSnackBar(
@@ -819,7 +911,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 400),
                 child: BouncingButton(
-                  onTap: _nextStep,
+                  onTap: _isSaving ? () {} : _nextStep,
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 20.0),
                     decoration: BoxDecoration(
@@ -833,26 +925,47 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
                         ),
                       ],
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _currentStep == 4 ? 'FINALIZAR REGISTRO' : 'CONTINUAR',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2.0,
-                            color: isDarkMode ? const Color(0xFF121814) : Colors.white,
+                    child: _isSaving
+                        ? Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: isDarkMode
+                                    ? const Color(0xFF121814)
+                                    : Colors.white,
+                              ),
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _currentStep == 4
+                                    ? 'FINALIZAR REGISTRO'
+                                    : 'CONTINUAR',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 2.0,
+                                  color: isDarkMode
+                                      ? const Color(0xFF121814)
+                                      : Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                _currentStep == 4
+                                    ? Icons.check_circle_outline
+                                    : Icons.arrow_forward,
+                                size: 18,
+                                color: isDarkMode
+                                    ? const Color(0xFF121814)
+                                    : Colors.white,
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          _currentStep == 4 ? Icons.check_circle_outline : Icons.arrow_forward,
-                          size: 18,
-                          color: isDarkMode ? const Color(0xFF121814) : Colors.white,
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),

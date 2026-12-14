@@ -150,9 +150,11 @@ void main() {
       expect(find.text('Frutería La Selecta'), findsNothing);
       expect(find.textContaining('puntual'), findsNothing);
 
-      // Verify sector display
+      // Verify sector display and absence of buyer verification badges
       expect(find.text('Cuauhtémoc, CDMX'), findsOneWidget);
       expect(find.text('Guadalajara, Jal.'), findsOneWidget);
+      expect(find.byIcon(Icons.verified), findsNothing);
+      expect(find.textContaining('compradores verificados'), findsNothing);
 
       // Search functionality by partial name
       await tester.enterText(find.byType(TextField), 'Mariana');
@@ -238,7 +240,8 @@ void main() {
       expect(find.text('#BUY-88291'), findsOneWidget);
       expect(find.text('Restaurante & Tienda Gourmet'), findsNothing);
       expect(find.text('Cuauhtémoc, CDMX'), findsOneWidget);
-      expect(find.text('Comprador Verificado'), findsOneWidget);
+      expect(find.text('Comprador Verificado'), findsNothing);
+      expect(find.byIcon(Icons.verified_user_rounded), findsNothing);
       expect(find.text('Nivel 3'), findsOneWidget);
       expect(find.byIcon(Icons.military_tech_rounded), findsWidgets);
       expect(find.textContaining('Cliente desde Enero 2023'), findsOneWidget);

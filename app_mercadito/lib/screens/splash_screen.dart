@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import '../services/user_session.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
 /// Pantalla de bienvenida (Splash Screen) que se ejecuta al iniciar la aplicación.
@@ -95,23 +95,7 @@ class _SplashScreenState extends State<SplashScreen>
   void _goToLogin() {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
-    if (UserSession.authUserId == null) {
-      context.go('/login');
-      return;
-    }
-    if (!UserSession.hasAcceptedLegalPolicies) {
-      context.go('/legal-consent');
-    } else if (!UserSession.hasRole) {
-      context.go('/welcome');
-    } else if (UserSession.selectedRole == 'comprador' &&
-        !UserSession.isBuyerOnboarded) {
-      context.go('/buyer-onboarding');
-    } else if (UserSession.selectedRole == 'proveedor' &&
-        !UserSession.isProviderOnboarded) {
-      context.go('/provider-onboarding');
-    } else {
-      context.go('/home');
-    }
+    context.go(AuthService.instance.resolvePostAuthRoute());
   }
 
   @override

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
 import '../widgets/bouncing_button.dart';
 
@@ -64,6 +66,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   void _goToSelectRole() {
     HapticFeedback.mediumImpact();
+    unawaited(AuthService.instance.persistWelcomeSeen());
     // Si aún no ha verificado su fecha de nacimiento, procede a verificación de edad
     if (UserSession.birthDate == null) {
       context.go('/age-verification');

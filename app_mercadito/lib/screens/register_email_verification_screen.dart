@@ -248,25 +248,44 @@ class _RegisterEmailVerificationScreenState
   }
 
   Future<void> _checkLinkConfirmed() async {
-    if (_isVerifying) return;
+    if (_isVerifying || _hasNavigated) return;
     setState(() => _isVerifying = true);
     _clearError();
+    _hasNavigated = true;
+    unawaited(_authSub?.cancel());
+    _authSub = null;
+
+    var verifiedOnServer = false;
     try {
       final profile = await AuthService.instance.refreshProfileFromServer();
-      if (!mounted) return;
-      if (profile != null && profile.isEmailVerified) {
-        _completeEmailVerification();
-      } else {
-        setState(() => _isVerifying = false);
-        _triggerErrorShake(
-          'Tu correo aún aparece pendiente. Abre el enlace de confirmación o ingresa el código de 6 dígitos.',
-        );
-      }
+      verifiedOnServer = profile?.isEmailVerified == true;
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _isVerifying = false);
-      _triggerErrorShake('No se pudo consultar el estado de verificación.');
+      // Si el usuario abrió el enlace fuera de la app no habrá sesión local aún;
+      // igual redirigimos al login para que ingrese con sus credenciales.
     }
+
+    try {
+      await AuthService.instance.signOut();
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() => _isVerifying = false);
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          verifiedOnServer
+              ? '¡Correo verificado con éxito! Inicia sesión con tu correo y contraseña.'
+              : 'Si ya confirmaste tu correo desde el enlace, inicia sesión con tu correo y contraseña.',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: const Color(0xFF00462F),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+    context.go('/login');
   }
 
   @override

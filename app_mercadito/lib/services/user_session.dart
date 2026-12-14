@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/auth_user_profile.dart';
 
 class DaySchedule {
   final String dayName;
@@ -53,10 +54,15 @@ class UserSession {
   static bool get isProvider => selectedRole == 'proveedor';
   static bool get isBuyer => selectedRole == 'comprador' || selectedRole == null;
 
+  /// Código público estándar asignado desde Supabase (`BUY-00000001` / `PROV-00000001`).
+  static String? publicCode;
+
   /// Returns standard 8-digit formatted ID according to role:
   /// Provider: PROV-00000001
   /// Buyer: BUY-00000001
   static String get currentUserId {
+    final code = publicCode?.trim();
+    if (code != null && code.isNotEmpty) return code;
     return selectedRole == 'proveedor' ? 'PROV-00000001' : 'BUY-00000001';
   }
 
@@ -81,6 +87,8 @@ class UserSession {
   static String? profilePictureUrl;
   static bool isBuyerOnboarded = false;
   static bool isEmailVerified = false;
+  static bool hasSeenWelcome = false;
+  static DateTime? onboardingCompletedAt;
   static bool? _isFirstTimeUserOverride;
   static bool get isFirstTimeUser => _isFirstTimeUserOverride ?? (selectedRole == null);
   static set isFirstTimeUser(bool value) => _isFirstTimeUserOverride = value;
@@ -117,6 +125,16 @@ class UserSession {
   static bool get isAdult => userAge >= 18;
 
   // Tutorial / Guía interactiva
+  static const List<String> allTutorialKeys = <String>[
+    'nav',
+    'add_product',
+    'tasks',
+    'negotiations',
+    'coupons_manager',
+    'flash_offers_manager',
+    'market_analysis',
+  ];
+
   static bool hasSeenNavTutorial = false;
   static bool hasSeenAddProductTutorial = false;
   static bool hasSeenTasksTutorial = false;
@@ -124,6 +142,71 @@ class UserSession {
   static bool hasSeenCouponsManagerTutorial = false;
   static bool hasSeenFlashOffersManagerTutorial = false;
   static bool hasSeenMarketAnalysisTutorial = false;
+
+  static List<String> get completedTutorials {
+    final seen = <String>[];
+    if (hasSeenNavTutorial) seen.add('nav');
+    if (hasSeenAddProductTutorial) seen.add('add_product');
+    if (hasSeenTasksTutorial) seen.add('tasks');
+    if (hasSeenNegotiationsTutorial) seen.add('negotiations');
+    if (hasSeenCouponsManagerTutorial) seen.add('coupons_manager');
+    if (hasSeenFlashOffersManagerTutorial) seen.add('flash_offers_manager');
+    if (hasSeenMarketAnalysisTutorial) seen.add('market_analysis');
+    return seen;
+  }
+
+  static bool hasSeenTutorial(String key) {
+    switch (key) {
+      case 'nav':
+        return hasSeenNavTutorial;
+      case 'add_product':
+        return hasSeenAddProductTutorial;
+      case 'tasks':
+        return hasSeenTasksTutorial;
+      case 'negotiations':
+        return hasSeenNegotiationsTutorial;
+      case 'coupons_manager':
+        return hasSeenCouponsManagerTutorial;
+      case 'flash_offers_manager':
+        return hasSeenFlashOffersManagerTutorial;
+      case 'market_analysis':
+        return hasSeenMarketAnalysisTutorial;
+      default:
+        return false;
+    }
+  }
+
+  static void markTutorialSeenLocal(String key) {
+    switch (key) {
+      case 'nav':
+        hasSeenNavTutorial = true;
+        break;
+      case 'add_product':
+        hasSeenAddProductTutorial = true;
+        break;
+      case 'tasks':
+        hasSeenTasksTutorial = true;
+        break;
+      case 'negotiations':
+        hasSeenNegotiationsTutorial = true;
+        break;
+      case 'coupons_manager':
+        hasSeenCouponsManagerTutorial = true;
+        break;
+      case 'flash_offers_manager':
+        hasSeenFlashOffersManagerTutorial = true;
+        break;
+      case 'market_analysis':
+        hasSeenMarketAnalysisTutorial = true;
+        break;
+    }
+  }
+
+  static void applyCompletedTutorials(Iterable<String> keys) {
+    for (final key in keys) {
+      markTutorialSeenLocal(key.trim());
+    }
+  }
 
   // Provider Onboarding Details
   static bool isProviderOnboarded = false;
@@ -180,6 +263,37 @@ class UserSession {
     final sunday = schedule.firstWhere((d) => d.dayName == 'Domingo', orElse: () => DaySchedule(dayName: 'Domingo', isActive: false));
     isSundayClosed = !sunday.isActive;
     sundaySchedule = sunday.formattedRange;
+  }
+
+  static void applyWeeklyScheduleSlots(List<UserScheduleSlot> slots) {
+    if (slots.isEmpty) return;
+    final converted = slots
+        .map(
+          (slot) => DaySchedule(
+            dayName: slot.dayName,
+            isActive: slot.isActive,
+            openTime: TimeOfDay(hour: slot.openHour, minute: slot.openMinute),
+            closeTime: TimeOfDay(hour: slot.closeHour, minute: slot.closeMinute),
+          ),
+        )
+        .toList();
+    saveWeeklySchedule(converted);
+  }
+
+  static List<UserScheduleSlot> exportWeeklyScheduleSlots() {
+    final list = currentWeeklySchedule;
+    return [
+      for (int i = 0; i < list.length; i++)
+        UserScheduleSlot(
+          dayOfWeek: i + 1,
+          dayName: list[i].dayName,
+          isActive: list[i].isActive,
+          openHour: list[i].openTime.hour,
+          openMinute: list[i].openTime.minute,
+          closeHour: list[i].closeTime.hour,
+          closeMinute: list[i].closeTime.minute,
+        ),
+    ];
   }
 
   static String weekdaySchedule = '8:00 AM - 6:00 PM';
@@ -291,6 +405,7 @@ class UserSession {
   /// Resets the role back to null (for testing/logout purposes).
   static void clear() {
     selectedRole = null;
+    publicCode = null;
     authUserId = null;
     authProvider = null;
     fullName = null;
@@ -303,6 +418,8 @@ class UserSession {
     profilePictureUrl = null;
     isBuyerOnboarded = false;
     isEmailVerified = false;
+    hasSeenWelcome = false;
+    onboardingCompletedAt = null;
     _isFirstTimeUserOverride = null;
     birthDate = null;
     hasAdultConsent = false;
@@ -324,6 +441,8 @@ class UserSession {
     isSundayClosed = true;
     isSaturdayClosed = false;
 
+    hasSeenNavTutorial = false;
+    hasSeenAddProductTutorial = false;
     hasSeenTasksTutorial = false;
     hasSeenNegotiationsTutorial = false;
     hasSeenCouponsManagerTutorial = false;

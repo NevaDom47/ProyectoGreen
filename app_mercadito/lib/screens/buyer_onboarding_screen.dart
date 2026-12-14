@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
 import '../data/countries_states.dart';
 import '../widgets/animated_error_field.dart';
@@ -84,20 +85,37 @@ class _BuyerOnboardingScreenState extends State<BuyerOnboardingScreen> {
   // Step 2 variables
   String? _selectedCountry = 'República Dominicana';
   String? _selectedState;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _countryController.text = 'República Dominicana';
-    if (UserSession.authProvider == 'google') {
-      final googleName = UserSession.fullName?.trim();
-      if (googleName != null && googleName.isNotEmpty) {
-        _nameController.text = googleName;
+    final existingName = UserSession.fullName?.trim();
+    if (existingName != null && existingName.isNotEmpty) {
+      _nameController.text = existingName;
+    }
+    final existingPhone = UserSession.phone?.trim();
+    if (existingPhone != null && existingPhone.isNotEmpty) {
+      final cleanDigits = existingPhone
+          .replaceFirst(RegExp(r'^\+\d+\s*'), '')
+          .replaceAll(RegExp(r'\D'), '');
+      if (cleanDigits.isNotEmpty) {
+        _phoneController.text = cleanDigits;
       }
-      final googleAvatar = UserSession.profilePictureUrl?.trim();
-      if (googleAvatar != null && googleAvatar.isNotEmpty) {
-        _selectedAvatarUrl = googleAvatar;
-      }
+    }
+    final existingCountry = UserSession.country?.trim();
+    if (existingCountry != null && existingCountry.isNotEmpty) {
+      _selectedCountry = existingCountry;
+    }
+    _countryController.text = _selectedCountry ?? 'República Dominicana';
+    final existingState = UserSession.state?.trim();
+    if (existingState != null && existingState.isNotEmpty) {
+      _selectedState = existingState;
+      _stateController.text = existingState;
+    }
+    final existingAvatar = UserSession.profilePictureUrl?.trim();
+    if (existingAvatar != null && existingAvatar.isNotEmpty) {
+      _selectedAvatarUrl = existingAvatar;
     }
   }
 
@@ -420,6 +438,7 @@ class _BuyerOnboardingScreenState extends State<BuyerOnboardingScreen> {
   }
 
   void _nextStep() {
+    if (_isSaving) return;
     if (_currentStep == 0) {
       _validateStep1();
       if (_nameError != null || _phoneError != null) {
@@ -470,15 +489,39 @@ class _BuyerOnboardingScreenState extends State<BuyerOnboardingScreen> {
     }
   }
 
-  void _completeOnboarding() {
-    // Save details to session
-    UserSession.fullName = _nameController.text.trim();
-    UserSession.phone = '${_selectedPhoneCode.code} ${_phoneController.text.trim()}';
-    UserSession.country = _selectedCountry;
-    UserSession.state = _selectedState;
-    UserSession.streetAddress = '';
-    UserSession.profilePictureUrl = _pickedImagePath ?? _selectedAvatarUrl;
-    UserSession.isBuyerOnboarded = true;
+  Future<void> _completeOnboarding() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    final fullName = _nameController.text.trim();
+    final phone = '${_selectedPhoneCode.code} ${_phoneController.text.trim()}';
+    final country = _selectedCountry ?? 'República Dominicana';
+    final state = _selectedState ?? '';
+
+    String finalAvatarUrl = _pickedImagePath ?? _selectedAvatarUrl;
+    if (_pickedImagePath != null &&
+        !_pickedImagePath!.startsWith('http') &&
+        !_pickedImagePath!.startsWith('assets/')) {
+      final uploaded = await AuthService.instance.uploadProfileImage(
+        localFilePath: _pickedImagePath!,
+        kind: 'avatar',
+      );
+      if (uploaded != null && uploaded.isNotEmpty) {
+        finalAvatarUrl = uploaded;
+      }
+    }
+
+    await AuthService.instance.completeBuyerOnboarding(
+      fullName: fullName,
+      phone: phone,
+      country: country,
+      stateProvince: state,
+      streetAddress: '',
+      profilePictureUrl: finalAvatarUrl,
+    );
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
 
     // Show premium confirmation SnackBar
     ScaffoldMessenger.of(context).showSnackBar(
@@ -590,11 +633,11 @@ class _BuyerOnboardingScreenState extends State<BuyerOnboardingScreen> {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 400),
                 child: BouncingButton(
-                  onTap: _nextStep,
+                  onTap: _isSaving ? () {} : _nextStep,
                   child: SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _nextStep,
+                      onPressed: _isSaving ? null : _nextStep,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: actualPrimary,
                         foregroundColor: isDarkMode ? const Color(0xFF121814) : Colors.white,
@@ -604,24 +647,39 @@ class _BuyerOnboardingScreenState extends State<BuyerOnboardingScreen> {
                         ),
                         elevation: 0,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _currentStep == 2 ? 'COMPLETAR PERFIL' : 'CONTINUAR',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2.0,
+                      child: _isSaving
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: isDarkMode
+                                    ? const Color(0xFF121814)
+                                    : Colors.white,
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  _currentStep == 2
+                                      ? 'COMPLETAR PERFIL'
+                                      : 'CONTINUAR',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 2.0,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  _currentStep == 2
+                                      ? Icons.check_circle_outline
+                                      : Icons.arrow_forward,
+                                  size: 18,
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            _currentStep == 2 ? Icons.check_circle_outline : Icons.arrow_forward,
-                            size: 18,
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ),

@@ -46,6 +46,8 @@ class FakeAuthRepository implements IAuthRepository {
 
   @override
   bool get isInitialized => initialized;
+  @override
+  String? get currentAuthUserId => currentProfile?.id;
 
   @override
   Stream<AuthUserProfile?> get onSignedInProfile => _controller.stream;
@@ -236,6 +238,63 @@ class FakeAuthRepository implements IAuthRepository {
       );
     }
   }
+
+  @override
+  Future<DateTime?> fetchProfileUpdatedAt() async => currentProfile?.updatedAt;
+
+  @override
+  Future<DateTime?> persistWelcomeSeen() async => null;
+
+  @override
+  Future<DateTime?> persistAgeVerification({
+    required DateTime birthDate,
+    required bool hasAdultConsent,
+  }) async =>
+      null;
+
+  @override
+  Future<DateTime?> persistSelectedRole({required String role}) async => null;
+
+  @override
+  Future<AuthUserProfile?> completeBuyerOnboarding({
+    required String fullName,
+    required String phone,
+    required String country,
+    required String stateProvince,
+    String streetAddress = '',
+    String? profilePictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async =>
+      null;
+
+  @override
+  Future<AuthUserProfile?> completeProviderOnboarding({
+    required String commercialName,
+    required String phone,
+    required String specialty,
+    required String salesType,
+    required String businessDescription,
+    required String country,
+    required String stateProvince,
+    required String streetAddress,
+    List<UserScheduleSlot> weeklySchedule = const <UserScheduleSlot>[],
+    String? profilePictureUrl,
+    String? bannerPictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async =>
+      null;
+
+  @override
+  Future<DateTime?> markTutorialsSeen(List<String> tutorialKeys) async => null;
+
+  @override
+  Future<String?> uploadProfileImage({
+    required String localFilePath,
+    required String kind,
+  }) async =>
+      null;
 
   @override
   Future<void> persistAccountProfile({String? fullName, String? phone}) async {

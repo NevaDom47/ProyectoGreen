@@ -403,32 +403,15 @@ class _FavoriteBuyersScreenState extends State<FavoriteBuyersScreen> with Single
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: primaryGreen.withValues(alpha: 0.15),
-                      backgroundImage: (buyerAvatar != null && buyerAvatar.isNotEmpty)
-                          ? NetworkImage(buyerAvatar)
-                          : null,
-                      child: (buyerAvatar == null || buyerAvatar.isEmpty)
-                          ? Icon(Icons.person, color: primaryGreen, size: 28)
-                          : null,
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          color: primaryGreen,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: cardColor, width: 1.5),
-                        ),
-                        child: const Icon(Icons.verified, size: 10, color: Colors.white),
-                      ),
-                    ),
-                  ],
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: primaryGreen.withValues(alpha: 0.15),
+                  backgroundImage: (buyerAvatar != null && buyerAvatar.isNotEmpty)
+                      ? NetworkImage(buyerAvatar)
+                      : null,
+                  child: (buyerAvatar == null || buyerAvatar.isEmpty)
+                      ? Icon(Icons.person, color: primaryGreen, size: 28)
+                      : null,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -690,7 +673,7 @@ class _FavoriteBuyersScreenState extends State<FavoriteBuyersScreen> with Single
                   ),
                 ),
                 Text(
-                  'Encuentra compradores verificados en tu zona y agrégalos a favoritos.',
+                  'Encuentra compradores activos en tu zona y agrégalos a favoritos.',
                   style: TextStyle(
                     fontSize: 11,
                     color: isDark ? Colors.grey[300] : Colors.grey[700],

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';
+import '../services/auth_service.dart';
 import '../services/sound_service.dart';
 import '../services/user_session.dart';
 import '../theme/app_theme.dart';
@@ -15,6 +17,11 @@ class TutorialService {
 
   /// Retorna si el tutorial está activo en este momento
   bool get isTutorialActive => _currentTutorial != null;
+
+  void _markTutorialSeen(String key) {
+    UserSession.markTutorialSeenLocal(key);
+    unawaited(AuthService.instance.markTutorialSeen(key));
+  }
 
   /// Muestra el tutorial interactivo de la barra de navegación inferior
   /// con foco (spotlight) en cada uno de los 5 menús clave.
@@ -37,13 +44,13 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenNavTutorial = true;
+      _markTutorialSeen('nav');
       onFinish?.call();
       return;
     }
 
     // Marcar como visto para futuros inicios de sesión
-    UserSession.hasSeenNavTutorial = true;
+    _markTutorialSeen('nav');
 
     final targets = _createNavTargets(
       context: context,
@@ -105,12 +112,12 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenAddProductTutorial = true;
+      _markTutorialSeen('add_product');
       onFinish?.call();
       return;
     }
 
-    UserSession.hasSeenAddProductTutorial = true;
+    _markTutorialSeen('add_product');
 
     final targets = _createAddProductTargets(
       context: context,
@@ -338,12 +345,12 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenTasksTutorial = true;
+      _markTutorialSeen('tasks');
       onFinish?.call();
       return;
     }
 
-    UserSession.hasSeenTasksTutorial = true;
+    _markTutorialSeen('tasks');
 
     final targets = _createTasksTargets(
       context: context,
@@ -493,12 +500,12 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenNegotiationsTutorial = true;
+      _markTutorialSeen('negotiations');
       onFinish?.call();
       return;
     }
 
-    UserSession.hasSeenNegotiationsTutorial = true;
+    _markTutorialSeen('negotiations');
 
     final targets = _createNegotiationsTargets(
       context: context,
@@ -648,12 +655,12 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenCouponsManagerTutorial = true;
+      _markTutorialSeen('coupons_manager');
       onFinish?.call();
       return;
     }
 
-    UserSession.hasSeenCouponsManagerTutorial = true;
+    _markTutorialSeen('coupons_manager');
 
     final targets = _createCouponsManagerTargets(
       context: context,
@@ -803,12 +810,12 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenFlashOffersManagerTutorial = true;
+      _markTutorialSeen('flash_offers_manager');
       onFinish?.call();
       return;
     }
 
-    UserSession.hasSeenFlashOffersManagerTutorial = true;
+    _markTutorialSeen('flash_offers_manager');
 
     final targets = _createFlashOffersManagerTargets(
       context: context,
@@ -958,12 +965,12 @@ class TutorialService {
     final bindingStr = WidgetsBinding.instance.runtimeType.toString();
     if (bindingStr.contains('TestWidgetsFlutterBinding') ||
         bindingStr.contains('AutomatedTestWidgetsFlutterBinding')) {
-      UserSession.hasSeenMarketAnalysisTutorial = true;
+      _markTutorialSeen('market_analysis');
       onFinish?.call();
       return;
     }
 
-    UserSession.hasSeenMarketAnalysisTutorial = true;
+    _markTutorialSeen('market_analysis');
 
     final targets = _createMarketAnalysisTargets(
       context: context,

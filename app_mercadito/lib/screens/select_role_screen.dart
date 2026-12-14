@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
 
 class SelectRoleScreen extends StatefulWidget {
@@ -418,8 +420,13 @@ class _SelectRoleScreenState extends State<SelectRoleScreen> {
         child: ElevatedButton(
           onPressed: isEnabled
               ? () {
-                  // Set active user role inside simulated session
+                  // Save selected role in session and persist in cache + Supabase
                   UserSession.selectedRole = _selectedRole;
+                  unawaited(
+                    AuthService.instance.persistSelectedRole(
+                      role: _selectedRole!,
+                    ),
+                  );
                   
                   // Show elegant confirmation alert
                   ScaffoldMessenger.of(context).showSnackBar(

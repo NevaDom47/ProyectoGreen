@@ -123,17 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _navigateAfterAuth() {
-    if (!UserSession.hasRole) {
-      context.go('/welcome');
-    } else if (UserSession.selectedRole == 'comprador' &&
-        !UserSession.isBuyerOnboarded) {
-      context.go('/buyer-onboarding');
-    } else if (UserSession.selectedRole == 'proveedor' &&
-        !UserSession.isProviderOnboarded) {
-      context.go('/provider-onboarding');
-    } else {
-      context.go('/home');
-    }
+    context.go(AuthService.instance.resolvePostAuthRoute());
   }
 
   Future<void> _handleOAuthProfileCallback(AuthUserProfile profile) async {

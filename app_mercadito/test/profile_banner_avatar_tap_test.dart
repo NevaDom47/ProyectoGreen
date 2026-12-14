@@ -224,6 +224,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 650));
     await tester.pumpAndSettle();
 
+    final buyerHeaderColumn = find
+        .ancestor(
+          of: find.byKey(const Key('buyer_profile_avatar_tap')),
+          matching: find.byType(Column),
+        )
+        .first;
+    expect(
+      find.descendant(
+        of: buyerHeaderColumn,
+        matching: find.byIcon(Icons.verified),
+      ),
+      findsNothing,
+    );
+
     await tester.tap(find.byKey(const Key('buyer_profile_avatar_tap')));
     await tester.pumpAndSettle();
     expect(find.text('Cambiar Foto de Perfil'), findsOneWidget);

@@ -14,8 +14,13 @@ import 'package:app_mercadito/services/auth_service.dart';
 import 'package:app_mercadito/services/user_session.dart';
 
 class _FlowTestAuthRepository implements IAuthRepository {
+  AuthUserProfile? serverProfile;
+  int signOutCalls = 0;
+
   @override
   bool get isInitialized => true;
+  @override
+  String? get currentAuthUserId => null;
   @override
   Stream<AuthUserProfile?> get onSignedInProfile => const Stream.empty();
   @override
@@ -95,7 +100,7 @@ class _FlowTestAuthRepository implements IAuthRepository {
   Future<AuthUserProfile?> fetchCurrentUserProfile({
     bool refreshAuthUser = false,
   }) async =>
-      null;
+      serverProfile;
   @override
   Future<void> requestEmailChange({required String newEmail}) async {}
   @override
@@ -118,11 +123,62 @@ class _FlowTestAuthRepository implements IAuthRepository {
   @override
   Future<void> persistLegalConsent({required DateTime acceptedAt}) async {}
   @override
+  Future<DateTime?> fetchProfileUpdatedAt() async => null;
+  @override
+  Future<DateTime?> persistWelcomeSeen() async => null;
+  @override
+  Future<DateTime?> persistAgeVerification({
+    required DateTime birthDate,
+    required bool hasAdultConsent,
+  }) async =>
+      null;
+  @override
+  Future<DateTime?> persistSelectedRole({required String role}) async => null;
+  @override
+  Future<AuthUserProfile?> completeBuyerOnboarding({
+    required String fullName,
+    required String phone,
+    required String country,
+    required String stateProvince,
+    String streetAddress = '',
+    String? profilePictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async =>
+      null;
+  @override
+  Future<AuthUserProfile?> completeProviderOnboarding({
+    required String commercialName,
+    required String phone,
+    required String specialty,
+    required String salesType,
+    required String businessDescription,
+    required String country,
+    required String stateProvince,
+    required String streetAddress,
+    List<UserScheduleSlot> weeklySchedule = const <UserScheduleSlot>[],
+    String? profilePictureUrl,
+    String? bannerPictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async =>
+      null;
+  @override
+  Future<DateTime?> markTutorialsSeen(List<String> tutorialKeys) async => null;
+  @override
+  Future<String?> uploadProfileImage({
+    required String localFilePath,
+    required String kind,
+  }) async =>
+      null;
+  @override
   Future<void> persistAccountProfile({String? fullName, String? phone}) async {}
   @override
   Future<void> deleteAccount() async {}
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    signOutCalls++;
+  }
 }
 
 Widget createTestRouterApp(Widget child) {
@@ -246,6 +302,68 @@ void main() {
       // Session email verified flag should be updated
       expect(UserSession.isEmailVerified, isTrue);
       expect(UserSession.email, 'test@mercadito.com');
+    });
+
+    testWidgets(
+        'RegisterEmailVerificationScreen returns to LoginScreen when user confirms via link without active session',
+        (WidgetTester tester) async {
+      final repo = _FlowTestAuthRepository()..serverProfile = null;
+      AuthService.instance.setRepositoryForTesting(repo);
+
+      await tester.pumpWidget(
+        createTestRouterApp(
+          const RegisterEmailVerificationScreen(email: 'enlace@mercadito.com'),
+        ),
+      );
+
+      final linkBtn = find.byKey(const Key('check_email_link_verified_button'));
+      await tester.ensureVisible(linkBtn);
+      await tester.tap(linkBtn);
+      await tester.pumpAndSettle();
+
+      expect(repo.signOutCalls, 1);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text(
+          'Si ya confirmaste tu correo desde el enlace, inicia sesión con tu correo y contraseña.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'RegisterEmailVerificationScreen signs out and returns to LoginScreen when link is confirmed on server',
+        (WidgetTester tester) async {
+      final repo = _FlowTestAuthRepository()
+        ..serverProfile = const AuthUserProfile(
+          id: 'u1',
+          authProvider: 'email',
+          email: 'confirmado@mercadito.com',
+          isEmailVerified: true,
+        );
+      AuthService.instance.setRepositoryForTesting(repo);
+
+      await tester.pumpWidget(
+        createTestRouterApp(
+          const RegisterEmailVerificationScreen(
+            email: 'confirmado@mercadito.com',
+          ),
+        ),
+      );
+
+      final linkBtn = find.byKey(const Key('check_email_link_verified_button'));
+      await tester.ensureVisible(linkBtn);
+      await tester.tap(linkBtn);
+      await tester.pumpAndSettle();
+
+      expect(repo.signOutCalls, 1);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text(
+          '¡Correo verificado con éxito! Inicia sesión con tu correo y contraseña.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('WelcomeScreen renders 3-slide carousel, progresses slides, and navigates to SelectRoleScreen',

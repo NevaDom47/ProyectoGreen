@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_service.dart';
 import '../services/user_session.dart';
 
 class AgeVerificationScreen extends StatefulWidget {
@@ -121,9 +123,16 @@ class _AgeVerificationScreenState extends State<AgeVerificationScreen> {
       return;
     }
 
-    // Save state in UserSession
+    // Save state in UserSession and persist asynchronously in cache + Supabase
+    final consent = age < 18 ? _adultConsentChecked : true;
     UserSession.birthDate = _selectedDate;
-    UserSession.hasAdultConsent = age < 18 ? _adultConsentChecked : true;
+    UserSession.hasAdultConsent = consent;
+    unawaited(
+      AuthService.instance.persistAgeVerification(
+        birthDate: _selectedDate!,
+        hasAdultConsent: consent,
+      ),
+    );
 
     // Proceed to SelectRoleScreen
     context.go('/select-role');

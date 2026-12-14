@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../models/auth_user_profile.dart';
@@ -10,6 +12,7 @@ import '../models/auth_user_profile.dart';
 abstract class IAuthRepository {
   Future<void> initialize();
   bool get isInitialized;
+  String? get currentAuthUserId;
   Stream<AuthUserProfile?> get onSignedInProfile;
   Stream<bool> get onPasswordRecovery;
   Future<GoogleAuthResult> signInWithGoogle();
@@ -46,6 +49,7 @@ abstract class IAuthRepository {
     required String newPassword,
   });
   Future<AuthUserProfile?> fetchCurrentUserProfile({bool refreshAuthUser = false});
+  Future<DateTime?> fetchProfileUpdatedAt();
   Future<void> requestEmailChange({required String newEmail});
   Future<EmailChangeVerificationResult> verifyEmailChangeOtp({
     required String newEmail,
@@ -56,6 +60,42 @@ abstract class IAuthRepository {
     required String expectedNewEmail,
   });
   Future<void> persistLegalConsent({required DateTime acceptedAt});
+  Future<DateTime?> persistWelcomeSeen();
+  Future<DateTime?> persistAgeVerification({
+    required DateTime birthDate,
+    required bool hasAdultConsent,
+  });
+  Future<DateTime?> persistSelectedRole({required String role});
+  Future<AuthUserProfile?> completeBuyerOnboarding({
+    required String fullName,
+    required String phone,
+    required String country,
+    required String stateProvince,
+    String streetAddress = '',
+    String? profilePictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  });
+  Future<AuthUserProfile?> completeProviderOnboarding({
+    required String commercialName,
+    required String phone,
+    required String specialty,
+    required String salesType,
+    required String businessDescription,
+    required String country,
+    required String stateProvince,
+    required String streetAddress,
+    List<UserScheduleSlot> weeklySchedule = const <UserScheduleSlot>[],
+    String? profilePictureUrl,
+    String? bannerPictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  });
+  Future<DateTime?> markTutorialsSeen(List<String> tutorialKeys);
+  Future<String?> uploadProfileImage({
+    required String localFilePath,
+    required String kind,
+  });
   Future<void> persistAccountProfile({String? fullName, String? phone});
   Future<void> deleteAccount();
   Future<void> signOut();
@@ -66,9 +106,14 @@ class SupabaseAuthRepository implements IAuthRepository {
   static const List<String> _googleScopes = <String>['email', 'profile'];
   static const String _profileSelectColumns =
       'id,public_code,role,auth_provider,google_sub,full_name,email,username,'
-      'birth_date,is_email_verified,has_adult_consent,has_accepted_terms,'
-      'terms_accepted_at,privacy_accepted_at,profile_picture_url,'
-      'buyer_profiles(is_onboarded),provider_profiles(is_onboarded)';
+      'phone,country,state_province,street_address,birth_date,'
+      'is_email_verified,has_adult_consent,has_accepted_terms,'
+      'terms_accepted_at,privacy_accepted_at,has_seen_welcome,'
+      'onboarding_completed_at,completed_tutorials,profile_picture_url,'
+      'updated_at,buyer_profiles(is_onboarded),'
+      'provider_profiles(commercial_name,specialty,sales_type,'
+      'business_description,banner_picture_url,is_onboarded,'
+      'provider_schedules(day_of_week,day_name,is_active,open_time,close_time))';
 
   final StreamController<AuthUserProfile?> _signedInController =
       StreamController<AuthUserProfile?>.broadcast();
@@ -83,6 +128,10 @@ class SupabaseAuthRepository implements IAuthRepository {
 
   @override
   bool get isInitialized => _isInitialized;
+
+  @override
+  String? get currentAuthUserId =>
+      _isInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
 
   @override
   Stream<AuthUserProfile?> get onSignedInProfile => _signedInController.stream;
@@ -667,6 +716,319 @@ class SupabaseAuthRepository implements IAuthRepository {
       'terms_accepted_at': iso,
       'privacy_accepted_at': iso,
     }).eq('id', authUser.id);
+  }
+
+  @override
+  Future<DateTime?> fetchProfileUpdatedAt() async {
+    if (!_isInitialized) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final row = await client
+        .from('users')
+        .select('updated_at')
+        .eq('id', authUser.id)
+        .maybeSingle();
+    if (row == null || row['updated_at'] == null) return null;
+    return DateTime.tryParse(row['updated_at'].toString());
+  }
+
+  @override
+  Future<DateTime?> persistWelcomeSeen() async {
+    if (!_isInitialized) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final row = await client
+        .from('users')
+        .update({'has_seen_welcome': true})
+        .eq('id', authUser.id)
+        .select('updated_at')
+        .maybeSingle();
+    return row?['updated_at'] != null
+        ? DateTime.tryParse(row!['updated_at'].toString())
+        : null;
+  }
+
+  @override
+  Future<DateTime?> persistAgeVerification({
+    required DateTime birthDate,
+    required bool hasAdultConsent,
+  }) async {
+    if (!_isInitialized) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final isoDate =
+        '${birthDate.year.toString().padLeft(4, '0')}-'
+        '${birthDate.month.toString().padLeft(2, '0')}-'
+        '${birthDate.day.toString().padLeft(2, '0')}';
+
+    final row = await client
+        .from('users')
+        .update({
+          'birth_date': isoDate,
+          'has_adult_consent': hasAdultConsent,
+          'has_seen_welcome': true,
+        })
+        .eq('id', authUser.id)
+        .select('updated_at')
+        .maybeSingle();
+    return row?['updated_at'] != null
+        ? DateTime.tryParse(row!['updated_at'].toString())
+        : null;
+  }
+
+  @override
+  Future<DateTime?> persistSelectedRole({required String role}) async {
+    if (!_isInitialized) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final row = await client
+        .from('users')
+        .update({
+          'role': role,
+          'has_seen_welcome': true,
+        })
+        .eq('id', authUser.id)
+        .select('updated_at')
+        .maybeSingle();
+
+    if (role == 'comprador') {
+      await client.from('buyer_profiles').upsert({'user_id': authUser.id});
+    } else if (role == 'proveedor') {
+      await client.from('provider_profiles').upsert({'user_id': authUser.id});
+    }
+
+    return row?['updated_at'] != null
+        ? DateTime.tryParse(row!['updated_at'].toString())
+        : null;
+  }
+
+  @override
+  Future<AuthUserProfile?> completeBuyerOnboarding({
+    required String fullName,
+    required String phone,
+    required String country,
+    required String stateProvince,
+    String streetAddress = '',
+    String? profilePictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async {
+    if (!_isInitialized) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final isoDate = birthDate != null
+        ? '${birthDate.year.toString().padLeft(4, '0')}-'
+            '${birthDate.month.toString().padLeft(2, '0')}-'
+            '${birthDate.day.toString().padLeft(2, '0')}'
+        : null;
+
+    final rpcResult = await client.rpc(
+      'complete_buyer_onboarding',
+      params: <String, dynamic>{
+        'p_full_name': fullName.trim(),
+        'p_phone': phone.trim(),
+        'p_country': country.trim(),
+        'p_state_province': stateProvince.trim(),
+        'p_street_address': streetAddress.trim(),
+        'p_profile_picture_url': profilePictureUrl?.trim(),
+        'p_birth_date': isoDate,
+        'p_has_adult_consent': hasAdultConsent,
+      },
+    );
+
+    final row = rpcResult is List && rpcResult.isNotEmpty
+        ? _asStringMap(rpcResult.first)
+        : _asStringMap(rpcResult);
+
+    final assignedCode = row['public_code']?.toString();
+    final updatedAt = row['updated_at'] != null
+        ? DateTime.tryParse(row['updated_at'].toString())
+        : DateTime.now().toUtc();
+
+    final existing = await fetchCurrentUserProfile();
+    if (existing != null) {
+      return existing.copyWith(
+        publicCode: assignedCode ?? existing.publicCode,
+        updatedAt: updatedAt,
+      );
+    }
+
+    return AuthUserProfile(
+      id: authUser.id,
+      publicCode: assignedCode,
+      role: 'comprador',
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      country: country.trim(),
+      stateProvince: stateProvince.trim(),
+      streetAddress: streetAddress.trim(),
+      birthDate: birthDate,
+      hasAdultConsent: hasAdultConsent ?? false,
+      hasAcceptedTerms: true,
+      hasSeenWelcome: true,
+      profilePictureUrl: profilePictureUrl?.trim(),
+      isBuyerOnboarded: true,
+      onboardingCompletedAt: updatedAt,
+      updatedAt: updatedAt,
+    );
+  }
+
+  @override
+  Future<AuthUserProfile?> completeProviderOnboarding({
+    required String commercialName,
+    required String phone,
+    required String specialty,
+    required String salesType,
+    required String businessDescription,
+    required String country,
+    required String stateProvince,
+    required String streetAddress,
+    List<UserScheduleSlot> weeklySchedule = const <UserScheduleSlot>[],
+    String? profilePictureUrl,
+    String? bannerPictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async {
+    if (!_isInitialized) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final isoDate = birthDate != null
+        ? '${birthDate.year.toString().padLeft(4, '0')}-'
+            '${birthDate.month.toString().padLeft(2, '0')}-'
+            '${birthDate.day.toString().padLeft(2, '0')}'
+        : null;
+
+    final rpcResult = await client.rpc(
+      'complete_provider_onboarding',
+      params: <String, dynamic>{
+        'p_commercial_name': commercialName.trim(),
+        'p_phone': phone.trim(),
+        'p_specialty': specialty.trim(),
+        'p_sales_type': salesType.trim(),
+        'p_business_description': businessDescription.trim(),
+        'p_country': country.trim(),
+        'p_state_province': stateProvince.trim(),
+        'p_street_address': streetAddress.trim(),
+        'p_weekly_schedule':
+            weeklySchedule.map((slot) => slot.toJson()).toList(),
+        'p_profile_picture_url': profilePictureUrl?.trim(),
+        'p_banner_picture_url': bannerPictureUrl?.trim(),
+        'p_birth_date': isoDate,
+        'p_has_adult_consent': hasAdultConsent,
+      },
+    );
+
+    final row = rpcResult is List && rpcResult.isNotEmpty
+        ? _asStringMap(rpcResult.first)
+        : _asStringMap(rpcResult);
+
+    final assignedCode = row['public_code']?.toString();
+    final updatedAt = row['updated_at'] != null
+        ? DateTime.tryParse(row['updated_at'].toString())
+        : DateTime.now().toUtc();
+
+    final existing = await fetchCurrentUserProfile();
+    if (existing != null) {
+      return existing.copyWith(
+        publicCode: assignedCode ?? existing.publicCode,
+        updatedAt: updatedAt,
+      );
+    }
+
+    return AuthUserProfile(
+      id: authUser.id,
+      publicCode: assignedCode,
+      role: 'proveedor',
+      fullName: commercialName.trim(),
+      commercialName: commercialName.trim(),
+      phone: phone.trim(),
+      specialty: specialty.trim(),
+      salesType: salesType.trim(),
+      businessDescription: businessDescription.trim(),
+      country: country.trim(),
+      stateProvince: stateProvince.trim(),
+      streetAddress: streetAddress.trim(),
+      birthDate: birthDate,
+      hasAdultConsent: hasAdultConsent ?? false,
+      hasAcceptedTerms: true,
+      hasSeenWelcome: true,
+      profilePictureUrl: profilePictureUrl?.trim(),
+      bannerPictureUrl: bannerPictureUrl?.trim(),
+      weeklySchedule: weeklySchedule,
+      isProviderOnboarded: true,
+      onboardingCompletedAt: updatedAt,
+      updatedAt: updatedAt,
+    );
+  }
+
+  @override
+  Future<DateTime?> markTutorialsSeen(List<String> tutorialKeys) async {
+    if (!_isInitialized || tutorialKeys.isEmpty) return null;
+    final client = Supabase.instance.client;
+    if (client.auth.currentUser == null) return null;
+
+    final result = await client.rpc(
+      'mark_tutorials_seen_batch',
+      params: <String, dynamic>{
+        'p_tutorial_keys': tutorialKeys,
+      },
+    );
+    if (result == null) return null;
+    return DateTime.tryParse(result.toString());
+  }
+
+  @override
+  Future<String?> uploadProfileImage({
+    required String localFilePath,
+    required String kind,
+  }) async {
+    if (!_isInitialized || kIsWeb) return null;
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) return null;
+
+    final file = File(localFilePath);
+    if (!await file.exists()) return null;
+
+    var bytes = await file.readAsBytes();
+    final decoded = img.decodeImage(bytes);
+    if (decoded != null) {
+      final maxSide = kind == 'banner' ? 1280 : 720;
+      final resized = (decoded.width > maxSide || decoded.height > maxSide)
+          ? img.copyResize(
+              decoded,
+              width: decoded.width >= decoded.height ? maxSide : null,
+              height: decoded.height > decoded.width ? maxSide : null,
+            )
+          : decoded;
+      bytes = img.encodeJpg(resized, quality: 82);
+    }
+
+    final objectPath = '${authUser.id}/$kind.jpg';
+    await client.storage.from('user-media').uploadBinary(
+          objectPath,
+          bytes,
+          fileOptions: const FileOptions(
+            upsert: true,
+            contentType: 'image/jpeg',
+          ),
+        );
+
+    final publicUrl = client.storage.from('user-media').getPublicUrl(objectPath);
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    return '$publicUrl?v=$ts';
   }
 
   @override

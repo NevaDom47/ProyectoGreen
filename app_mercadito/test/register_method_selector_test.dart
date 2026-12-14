@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:app_mercadito/models/auth_user_profile.dart';
 import 'package:app_mercadito/repositories/auth_repository.dart';
+import 'package:app_mercadito/screens/login_screen.dart';
 import 'package:app_mercadito/screens/register_screen.dart';
 import 'package:app_mercadito/screens/register_email_verification_screen.dart';
 import 'package:app_mercadito/screens/welcome_screen.dart';
@@ -12,8 +13,11 @@ import 'package:app_mercadito/services/user_session.dart';
 import 'package:app_mercadito/utils/registration_validator.dart';
 
 class _TestAuthRepository implements IAuthRepository {
+  int signOutCalls = 0;
   @override
   bool get isInitialized => true;
+  @override
+  String? get currentAuthUserId => null;
   @override
   Stream<AuthUserProfile?> get onSignedInProfile => const Stream.empty();
   @override
@@ -111,17 +115,72 @@ class _TestAuthRepository implements IAuthRepository {
   @override
   Future<void> persistLegalConsent({required DateTime acceptedAt}) async {}
   @override
+  Future<DateTime?> fetchProfileUpdatedAt() async => null;
+  @override
+  Future<DateTime?> persistWelcomeSeen() async => null;
+  @override
+  Future<DateTime?> persistAgeVerification({
+    required DateTime birthDate,
+    required bool hasAdultConsent,
+  }) async =>
+      null;
+  @override
+  Future<DateTime?> persistSelectedRole({required String role}) async => null;
+  @override
+  Future<AuthUserProfile?> completeBuyerOnboarding({
+    required String fullName,
+    required String phone,
+    required String country,
+    required String stateProvince,
+    String streetAddress = '',
+    String? profilePictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async =>
+      null;
+  @override
+  Future<AuthUserProfile?> completeProviderOnboarding({
+    required String commercialName,
+    required String phone,
+    required String specialty,
+    required String salesType,
+    required String businessDescription,
+    required String country,
+    required String stateProvince,
+    required String streetAddress,
+    List<UserScheduleSlot> weeklySchedule = const <UserScheduleSlot>[],
+    String? profilePictureUrl,
+    String? bannerPictureUrl,
+    DateTime? birthDate,
+    bool? hasAdultConsent,
+  }) async =>
+      null;
+  @override
+  Future<DateTime?> markTutorialsSeen(List<String> tutorialKeys) async => null;
+  @override
+  Future<String?> uploadProfileImage({
+    required String localFilePath,
+    required String kind,
+  }) async =>
+      null;
+  @override
   Future<void> persistAccountProfile({String? fullName, String? phone}) async {}
   @override
   Future<void> deleteAccount() async {}
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    signOutCalls++;
+  }
 }
 
 Widget _createRouterApp({ThemeMode themeMode = ThemeMode.light}) {
   final router = GoRouter(
     initialLocation: '/register',
     routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
@@ -147,9 +206,12 @@ Widget _createRouterApp({ThemeMode themeMode = ThemeMode.light}) {
 }
 
 void main() {
+  late _TestAuthRepository repo;
+
   setUp(() {
     UserSession.clear();
-    AuthService.instance.setRepositoryForTesting(_TestAuthRepository());
+    repo = _TestAuthRepository();
+    AuthService.instance.setRepositoryForTesting(repo);
   });
 
   tearDown(() {
@@ -254,7 +316,8 @@ void main() {
         findsOneWidget,
       );
 
-      // Valid username registers without email verification, displays recovery code dialog, and routes to WelcomeScreen
+      // Valid username registers without email verification, displays recovery code dialog,
+      // signs out the temporary session, and routes to LoginScreen when confirmed
       await tester.enterText(find.byType(TextField).at(0), 'agro_juan_01');
       await tester.ensureVisible(submitBtn);
       await tester.tap(submitBtn);
@@ -262,14 +325,20 @@ void main() {
 
       expect(find.byKey(const Key('username_recovery_code_dialog')), findsOneWidget);
       expect(find.text('MERC-TEST-1234'), findsOneWidget);
+      expect(find.text('Ya guardé mi código, iniciar sesión'), findsOneWidget);
+      expect(repo.signOutCalls, 1);
 
       await tester.tap(find.byKey(const Key('confirm_saved_recovery_code_button')));
       await tester.pumpAndSettle();
 
-      expect(UserSession.username, 'agro_juan_01');
-      expect(UserSession.email, isNull);
-      expect(UserSession.fullName, 'agro_juan_01');
-      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(UserSession.authUserId, isNull);
+      expect(UserSession.username, isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsNothing);
+      expect(
+        find.text('Cuenta creada. Inicia sesión con tu usuario y contraseña.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Email registration still routes to RegisterEmailVerificationScreen',
